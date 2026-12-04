@@ -101,4 +101,5 @@ Out-of-scope items noted during other tasks. One line each, with the reason.
 - A solo teacher with both an Academic and an IELTS workspace (design says one SOLO organisation per type); today a teacher's solo workspace has the type chosen at sign-up (P12-03, 17 Nov 2026).
 - Account → Become a teacher: ask Academic or IELTS there too (only sign-up asks today) (P12-03).
 - IELTS courses: choose several teachers per module on the Courses screen (the API takes several; the screen offers one) (P12-05, 17 Nov 2026).
+- Attendance reports: the monthly register opens on the current month in UTC (`MonthlyReport.tsx`, `new Date().toISOString()`), so in Dhaka from midnight to 6 am on the 1st it shows last month; use the organisation's time zone (found 5 Dec 2026 while fixing the register print test).
 - IELTS courses: make an ended course read-only (close its session on a daily job) and refuse the academic-only routes (sessions, subjects, assignments) in IELTS workspaces (P12-04/05).
