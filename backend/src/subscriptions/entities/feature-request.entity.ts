@@ -7,6 +7,8 @@ import { UserEntity } from 'src/user/entities/user.entity';
 export enum FeatureRequestStatusEnum {
   OPEN = 'OPEN',
   HANDLED = 'HANDLED',
+  /** Turned down by a platform admin, with a reason the requester is told (5 Dec 2026). */
+  REJECTED = 'REJECTED',
 }
 
 /**
@@ -47,4 +49,12 @@ export class FeatureRequestEntity extends CustomBaseEntity {
   @ApiPropertyOptional()
   @Column({ name: 'handled_at', type: 'timestamptz', nullable: true })
   handled_at: Date | null;
+
+  /** Who granted, closed or rejected it. */
+  @Column({ name: 'handled_by', type: 'uuid', nullable: true })
+  handled_by: string | null;
+
+  /** The reason given when rejecting, shown to the requester. */
+  @Column({ name: 'decision_note', type: 'varchar', length: 500, nullable: true })
+  decision_note: string | null;
 }

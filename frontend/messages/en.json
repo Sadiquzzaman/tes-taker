@@ -1947,7 +1947,9 @@
       "kinds": {
         "organizations": "Organisations",
         "solo": "Solo teachers"
-      }
+      },
+      "approveFeatures": "Switch on now (optional)",
+      "approveFeaturesHint": "A new organisation has every optional feature off. Tick what it needs; you can change this later in Plan & features."
     },
     "subjects": {
       "title": "Subjects",
@@ -2045,7 +2047,16 @@
       "savedTitle": "Saved",
       "saved": "The organisation sees the change on its next page load.",
       "recentChanges": "Recent changes",
-      "noSms": "No SMS"
+      "noSms": "No SMS",
+      "optionalHeading": "Optional features",
+      "optionalIntroOff": "This organisation started with every optional feature off. Switch on the ones it needs.",
+      "optionalIntroPlan": "This organisation is from before optional features: they follow its plan until you switch one.",
+      "statusOn": "On",
+      "statusOff": "Off",
+      "statusRequested": "Requested",
+      "requestedBy": "Asked by {name} on {date}",
+      "approveRequest": "Approve",
+      "rejectRequest": "Reject"
     },
     "featureRequests": {
       "title": "Feature requests",
@@ -2054,7 +2065,8 @@
       "askedBy": "Asked by",
       "statuses": {
         "OPEN": "Open",
-        "HANDLED": "Handled"
+        "HANDLED": "Handled",
+        "REJECTED": "Rejected"
       },
       "handledTitle": "Marked handled",
       "handled": "The request is closed.",
@@ -2064,7 +2076,13 @@
       "grantedTitle": "Feature switched on",
       "granted": "{organization} can use {feature} now. The request is closed.",
       "closeOnlyTitle": "Close without switching on?",
-      "closeOnlyDetail": "{organization} will not get {feature}. Close a request this way only when you have answered the customer another way."
+      "closeOnlyDetail": "{organization} will not get {feature}. Close a request this way only when you have answered the customer another way.",
+      "reject": "Reject",
+      "rejectTitle": "Reject {feature} for {organization}?",
+      "rejectReason": "Reason (optional)",
+      "rejectHint": "The person who asked sees this in their notifications.",
+      "rejectedTitle": "Request rejected",
+      "rejected": "{organization} was told that {feature} was not approved."
     },
     "smsCredits": {
       "heading": "SMS credits",

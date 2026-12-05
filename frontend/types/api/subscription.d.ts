@@ -59,9 +59,15 @@ type AdminOrganizationEntitlements = {
   organization: { id: string; name: string; kind: string; status: string };
   entitlements: EntitlementsPayload;
   overrides: FeatureOverrideItem[];
+  /** Features switched on one by one (5 Dec 2026). */
+  optional_features?: string[];
+  /** True for organisations created since then: each optional feature is off until switched on. */
+  optional_features_off?: boolean;
+  /** Its open "Request this feature" requests, oldest first. */
+  pending_requests?: { id: string; feature_key: string; note: string | null; created_at: string; user: { id: string; full_name: string } | null }[];
 };
 
-type FeatureRequestStatus = "OPEN" | "HANDLED";
+type FeatureRequestStatus = "OPEN" | "HANDLED" | "REJECTED";
 
 /** "Request this feature" (FND-08), as listed for platform admins. */
 type FeatureRequestItem = {
@@ -72,6 +78,8 @@ type FeatureRequestItem = {
   status: FeatureRequestStatus;
   created_at: string;
   handled_at: string | null;
+  /** The reason given when it was rejected. */
+  decision_note?: string | null;
   organization?: { id: string; name: string; kind?: string } | null;
   user?: { id: string; full_name?: string | null; email?: string | null; phone?: string | null } | null;
 };

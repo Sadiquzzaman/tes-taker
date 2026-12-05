@@ -39,6 +39,7 @@ import {
   GrantTempAccessDto,
   ReorderPlansDto,
   GrantFeatureRequestDto,
+  RejectFeatureRequestDto,
   SetFeatureOverrideDto,
   SetTeacherActiveDto,
   SubscribeByPlanIdDto,
@@ -428,6 +429,20 @@ export class SubscriptionController {
   ) {
     const payload = await this.subscriptionService.grantFeatureRequest(id, dto, jwtPayload);
     return { message: 'Feature switched on and request closed', payload };
+  }
+
+  @Patch('admin/feature-requests/:id/reject')
+  @ApiBearerAuth('jwt')
+  @ApiOperation({ summary: 'Turn the request down; the requester is told in-app, with the reason' })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(RolesEnum.ADMIN, RolesEnum.SUPER_ADMIN)
+  async rejectFeatureRequest(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectFeatureRequestDto,
+    @UserPayload() jwtPayload: JwtPayloadInterface,
+  ) {
+    const payload = await this.subscriptionService.rejectFeatureRequest(id, dto, jwtPayload);
+    return { message: 'Request rejected', payload };
   }
 
   @Patch('admin/feature-requests/:id/handled')

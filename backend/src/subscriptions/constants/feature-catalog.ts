@@ -89,6 +89,21 @@ export enum FeatureKey {
   LIVE_CLASS_LINKS = 'live_class_links',
 }
 
+/**
+ * Optional features (owner brief, 5 Dec 2026): an organisation created since then has these off
+ * until a platform admin switches them on, whatever its plan includes. Everything else (classes,
+ * tests, results, question types, proctoring) follows the plan as before.
+ */
+export const OPTIONAL_FEATURE_KEYS: FeatureKey[] = [
+  FeatureKey.ATTENDANCE,
+  FeatureKey.HOMEWORK,
+  FeatureKey.CALENDAR,
+  FeatureKey.PERFORMANCE,
+  FeatureKey.CHAT,
+  FeatureKey.RESOURCES,
+  FeatureKey.INTEGRITY,
+];
+
 export type PlanFeatures = Partial<Record<FeatureKey, boolean>>;
 export type PlanLimits = Partial<Record<LimitKey, number>>;
 
