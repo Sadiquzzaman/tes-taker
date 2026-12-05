@@ -104,4 +104,12 @@ Out-of-scope items noted during other tasks. One line each, with the reason.
 - Attendance reports: the monthly register opens on the current month in UTC (`MonthlyReport.tsx`, `new Date().toISOString()`), so in Dhaka from midnight to 6 am on the 1st it shows last month; use the organisation's time zone (found 5 Dec 2026 while fixing the register print test).
 - Hand over an organisation to another owner (the API refuses to make anyone OWNER today). Until it exists, an owner who wants to delete their account must ask support, and account deletion answers `OWNER_MUST_TRANSFER` (mobile-api #358, 24 Nov 2026).
 - Account deletion: a deleted user's access token keeps working until it expires (at most 30 minutes), as after a sign-out (owner's PM-01 decision). Check `users.deleted_at` in the JWT strategy if that is ever not enough (#358).
+- Fees (Epic 12, 5 Dec 2026) not in v1:
+  - receipts (printable or SMS);
+  - a student or guardian view of their dues;
+  - online payment through SSLCommerz (with P11);
+  - one-time fees (admission, exam);
+  - fee totals on the owner dashboard;
+  - automatic monthly reminders;
+  - the organisation's time zone for "today" on the web (uses Asia/Dhaka like the rest).
 - IELTS courses: make an ended course read-only (close its session on a daily job) and refuse the academic-only routes (sessions, subjects, assignments) in IELTS workspaces (P12-04/05).

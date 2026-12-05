@@ -44,6 +44,8 @@ export const NOTIFICATION_EVENTS = {
   /** A platform admin switched a requested feature on, or turned the request down (5 Dec 2026): in-app to the requester. */
   FEATURE_REQUEST_GRANTED: 'feature_request.granted',
   FEATURE_REQUEST_REJECTED: 'feature_request.rejected',
+  /** A fee reminder to a student's guardians (5 Dec 2026): SMS on the organisation's credits, sent when staff press the button. */
+  FEES_REMINDER: 'fees.reminder',
   SMS_LOW_CREDIT: 'sms.low_credit',
   ATTENDANCE_CLASS_CANCELLED: 'attendance.class_cancelled',
   ATTENDANCE_CLASS_RESTORED: 'attendance.class_restored',

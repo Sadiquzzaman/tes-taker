@@ -12,6 +12,7 @@ export enum FeatureGroup {
   RESOURCES = 'Resources',
   IELTS = 'IELTS',
   INTEGRITY = 'Integrity',
+  FEES = 'Fees',
 }
 
 export enum LimitKey {
@@ -83,6 +84,8 @@ export enum FeatureKey {
   IELTS = 'ielts',
   /** Epic 10 (P10-09): plagiarism checks between classmates' homework and IELTS Writing, with teacher review. */
   INTEGRITY = 'integrity',
+  /** Monthly fee collection per batch (owner brief, 5 Dec 2026): who paid, who owes, totals and reminders. */
+  FEES = 'fees',
   /** IEL-14 (P12): live classes inside the app with recording (switched on per plan once the video server runs). */
   LIVE_CLASSES = 'live_classes',
   /** IEL-14 (P12): online classes by a Zoom or Google Meet link (the cheaper option). */
@@ -102,6 +105,7 @@ export const OPTIONAL_FEATURE_KEYS: FeatureKey[] = [
   FeatureKey.CHAT,
   FeatureKey.RESOURCES,
   FeatureKey.INTEGRITY,
+  FeatureKey.FEES,
 ];
 
 export type PlanFeatures = Partial<Record<FeatureKey, boolean>>;
@@ -284,6 +288,12 @@ export const FEATURE_CATALOG: CatalogFeatureDefinition[] = [
     group: FeatureGroup.INTEGRITY,
     label: 'Plagiarism checker',
     description: 'Compares classmates’ typed homework and IELTS Writing (Bangla and English), with matching passages side by side and teacher review',
+  },
+  {
+    key: FeatureKey.FEES,
+    group: FeatureGroup.FEES,
+    label: 'Fee collection',
+    description: 'Monthly fee sheet per batch: who paid, who owes, totals, discounts and reminder SMS to guardians',
   },
   {
     key: FeatureKey.LIVE_CLASSES,

@@ -1,4 +1,5 @@
 import { RollCall1756580000000 } from '../../src/migrations/1756580000000-RollCall';
+import { Fees1756590000000 } from '../../src/migrations/1756590000000-Fees';
 import { DeepPartial } from 'typeorm';
 import { ClassSessionChanges1756300000000 } from '../../src/migrations/1756300000000-ClassSessionChanges';
 import { currentYearIn } from '../../src/academics/academic-sessions.service';
@@ -159,6 +160,8 @@ describe('AcademicStructure migration', () => {
     // IELTS courses (P12-04) point at sections and add columns to sections and org_settings.
     const ieltsCourses = new IeltsCourses1756550000000();
     try {
+      // Fee collection (5 Dec 2026) points at sections: down first, up last.
+      await new Fees1756590000000().down(runner);
       await ieltsCourses.down(runner);
       await ieltsGuardians.down(runner);
       await branchManagers.down(runner);
@@ -222,6 +225,7 @@ describe('AcademicStructure migration', () => {
       await ieltsCourses.up(runner);
       // The roll-call values (5 Dec 2026) on the attendance enums recreated above come back too.
       await new RollCall1756580000000().up(runner);
+      await new Fees1756590000000().up(runner);
     } finally {
       await runner.release();
     }

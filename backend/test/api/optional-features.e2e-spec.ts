@@ -20,7 +20,7 @@ type AdminView = {
   optional_features_off: boolean;
   pending_requests: { id: string; feature_key: string; note: string | null; user: { full_name: string } | null }[];
 };
-const OPTIONAL = ['attendance', 'homework', 'calendar', 'performance', 'chat', 'resources', 'integrity'];
+const OPTIONAL = ['attendance', 'homework', 'calendar', 'performance', 'chat', 'resources', 'integrity', 'fees'];
 
 /** Optional features per organisation (owner brief, 5 Dec 2026): off for new organisations until an admin switches them on. */
 describe('optional features', () => {
@@ -92,7 +92,8 @@ describe('optional features', () => {
     const school = await make.organization(owner);
     await onPro(school.id);
     const on = await features(orgSession(owner, school));
-    expect(OPTIONAL.filter((key) => !on[key])).toEqual([]);
+    // Everything Pro includes stays on; fees is in no plan, so it waits for an admin there too.
+    expect(OPTIONAL.filter((key) => !on[key])).toEqual(['fees']);
     expect((await adminView(school.id)).optional_features_off).toBe(false);
   });
 

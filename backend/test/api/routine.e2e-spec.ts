@@ -149,10 +149,15 @@ describe('routine API', () => {
     expect([asStudent.can_manage, asStudent.editable_section_ids]).toEqual([false, []]);
 
     // The subject shows wherever the class does: Class attendance and the student's month.
-    const day = await call<{ sessions: { slot_id: string; subject: { name: string } | null }[] }>('GET', '/attendance/sessions?date=2026-12-05', s.ownerToken);
+    // A Saturday two weeks or more ahead of the real date: the slot exists before that class starts
+    // (a fixed date broke on that very day, once the class had started before the slot was added).
+    const ahead = new Date(Date.now() + 14 * 86_400_000);
+    ahead.setUTCDate(ahead.getUTCDate() + ((6 - ahead.getUTCDay() + 7) % 7));
+    const saturday = ahead.toISOString().slice(0, 10);
+    const day = await call<{ sessions: { slot_id: string; subject: { name: string } | null }[] }>('GET', `/attendance/sessions?date=${saturday}`, s.ownerToken);
     expect(day.body.payload.sessions.find((x) => x.slot_id === added.body.payload.id)?.subject).toMatchObject({ name: 'Math' });
-    const month = await call<{ days: { date: string; classes: { slot_id: string; subject: { name: string } | null }[] }[] }>('GET', '/attendance/me/calendar?month=2026-12', s.studentToken);
-    expect(month.body.payload.days.find((d) => d.date === '2026-12-05')?.classes[0]?.subject).toMatchObject({ name: 'Math' });
+    const month = await call<{ days: { date: string; classes: { slot_id: string; subject: { name: string } | null }[] }[] }>('GET', `/attendance/me/calendar?month=${saturday.slice(0, 7)}`, s.studentToken);
+    expect(month.body.payload.days.find((d) => d.date === saturday)?.classes[0]?.subject).toMatchObject({ name: 'Math' });
   });
 
   it('lists everyone who teaches: subject teachers and teachers named on a period', async () => {
