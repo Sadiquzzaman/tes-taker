@@ -100,6 +100,8 @@ const ClassAttendancePage = () => {
           <Badge>{t("cancelled")}</Badge>
         ) : row.mode === "PAPER_REGISTER" ? (
           <Badge>{t("paperRegister")}</Badge>
+        ) : row.mode === "ROLL_CALL" ? (
+          <StatusPill tone={row.roll_call_taken ? "success" : "warning"}>{row.roll_call_taken ? t("rollCall.taken") : t("rollCall.notTaken")}</StatusPill>
         ) : (
           <StatusPill tone={STATE_TONE[row.state]}>{t(`state.${row.state}`)}</StatusPill>
         ),
@@ -176,6 +178,14 @@ const ClassAttendancePage = () => {
                       : s,
                   ),
                 }
+              : current,
+          );
+        }}
+        onRollCall={(detail) => {
+          triggerToast({ title: t("rollCall.savedToast", { section: classLabel(detail) }), type: "success" });
+          setData((current) =>
+            current
+              ? { ...current, sessions: current.sessions.map((s) => (s.slot_id === detail.slot_id ? { ...s, counts: detail.counts, roll_call_taken: detail.roll_call_taken } : s)) }
               : current,
           );
         }}

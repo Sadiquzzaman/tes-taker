@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { addDays } from 'src/common/utils/school-date.util';
@@ -19,7 +19,8 @@ import { AttendanceClock } from './attendance-clock';
 import { ATTENDANCE_ERRORS } from './attendance-errors';
 import { CheckInState, checkInState, countsFor, CHECKIN_OPENS_BEFORE_MINUTES, SessionWindow, zonedInstant } from './class-session-time';
 import { ClassSessionsService, recordView, RecordView, SectionContext, sessionKey, teacherOf } from './class-sessions.service';
-import { CancelClassDto, ChangeClassDto, CorrectRecordDto } from './dto/correction.dto';
+import { AttendanceAlertsService } from './attendance-alerts.service';
+import { CancelClassDto, ChangeClassDto, CorrectRecordDto, RollCallDto } from './dto/correction.dto';
 import { AttendanceCorrectionEntity } from './entities/attendance-correction.entity';
 import {
   AttendancePersonTypeEnum,
@@ -42,6 +43,8 @@ const MANAGERS = [OWNER, ADMIN, ASSISTANT];
  * check-in, short enough that last month's register and its SMS stay as they were.
  */
 export const TEACHER_CORRECTION_DAYS = 7;
+/** The trail a changed roll-call mark leaves in attendance_corrections (5 Dec 2026). */
+export const ROLL_CALL_CHANGE_REASON = 'Roll call changed';
 /** A class can be cancelled from today up to this many days ahead (ATT-19). */
 export const CANCEL_AHEAD_DAYS = 60;
 
@@ -105,6 +108,13 @@ export interface SessionSummary {
   cancelled: CancellationView | null;
   /** Corrections are possible once the class has started, on a school day, in an open session, unless cancelled (teachers: the last 7 days). */
   can_correct: boolean;
+  /**
+   * Roll-call classes (5 Dec 2026): the roll can be taken or changed now. Teachers from check-in
+   * opening until the end of that school day; owners, admins and assistants any past day too.
+   */
+  can_take_roll_call: boolean;
+  /** The roll has been taken for this class. */
+  roll_call_taken: boolean;
   /** The class can be cancelled (today or later, before it ends, on a school day) or restored. */
   can_cancel: boolean;
   can_restore: boolean;
@@ -147,6 +157,7 @@ interface Loaded {
   leave: LeaveCalendar;
   cancelled: boolean;
   can_correct: boolean;
+  can_take_roll_call: boolean;
   can_cancel: boolean;
   can_restore: boolean;
   can_change: boolean;
@@ -158,11 +169,14 @@ interface Loaded {
  * `attendance_corrections` and the audit log. Owners, admins and assistants see and correct every
  * class; a teacher the classes of the sections they teach and the slots that name them, and never
  * a teacher's record. A student without a record shows as Absent once check-in has closed (the
- * closing job saves it then). No roll call: teachers only correct, and cancel a class for a day
- * (ATT-19), which keeps the session row with who cancelled it and tells the students in-app.
+ * closing job saves it then). Teachers correct, and cancel a class for a day (ATT-19), which keeps
+ * the session row with who cancelled it and tells the students in-app. In a roll-call section
+ * (5 Dec 2026) the teacher calls the roll instead of students checking in.
  */
 @Injectable()
 export class SectionAttendanceService {
+  private readonly logger = new Logger(SectionAttendanceService.name);
+
   constructor(
     @InjectRepository(AttendanceRecordEntity)
     private readonly recordRepo: Repository<AttendanceRecordEntity>,
@@ -179,6 +193,7 @@ export class SectionAttendanceService {
     private readonly clock: AttendanceClock,
     private readonly access: OrganizationAccessService,
     private readonly dataSource: DataSource,
+    private readonly alerts: AttendanceAlertsService,
   ) {}
 
   async list(tenant: Tenant, userId: string, date?: string): Promise<SessionsOnDate> {
@@ -279,6 +294,128 @@ export class SectionAttendanceService {
       after: { status: result.record.status, late_minutes: result.record.late_minutes, person_id: personId, date, slot_id: ref.slot.id, section_id: ref.section_id },
       reason: dto.reason,
     });
+    return this.detail(tenant, userId, slotId, date);
+  }
+
+  /**
+   * A teacher's roll call (owner brief, 5 Dec 2026) in a roll-call section: every student of the class
+   * Present or Absent, sent in one go (both screen modes send the full list). Students on approved
+   * leave are saved as Leave and not asked about; the class's teacher is saved as Present when they
+   * call the roll. Taken again the same day, it changes the marks that differ and leaves a trail in
+   * `attendance_corrections`. Teachers call the roll from check-in opening until the end of that
+   * school day (later, they correct with a reason as usual); owners, admins and assistants may also
+   * fill in a past day. The absence SMS follow the usual end-of-day rule; a day already over sends
+   * its held-back ones at once.
+   */
+  async rollCall(tenant: Tenant, userId: string, slotId: string, date: string, dto: RollCallDto): Promise<SessionDetail> {
+    const organizationId = tenant.organizationId;
+    const timeZone = await this.orgSettings.timeZone(organizationId);
+    const today = schoolDateIn(timeZone, this.clock.now());
+    const ref = await this.visibleSlot(tenant, userId, slotId, this.validDate(date));
+    const [item] = await this.load(tenant, [ref], date, timeZone, today);
+    if (!item) throw new NotFoundException({ message: 'Class not found', code: ATTENDANCE_ERRORS.SESSION_NOT_FOUND });
+    if (item.context.mode !== SectionAttendanceModeEnum.ROLL_CALL) {
+      throw new ConflictException({ message: 'This class does not take attendance by roll call', code: ATTENDANCE_ERRORS.ROLL_CALL_NOT_ROLL_CALL });
+    }
+    if (!item.can_take_roll_call) {
+      throw new ConflictException({
+        message: 'The roll can be called from the start of the class until the end of that day',
+        code: ATTENDANCE_ERRORS.ROLL_CALL_NOT_NOW,
+      });
+    }
+
+    const onLeave = new Map(item.roster.map((row) => [row.student_id, item.leave.on(row.student_id, date)]));
+    const toMark = item.roster.filter((row) => !onLeave.get(row.student_id)).map((row) => row.student_id);
+    const marks = new Map(dto.marks.map((mark) => [mark.student_id, mark.status]));
+    const missing = toMark.filter((id) => !marks.has(id));
+    const unknown = [...marks.keys()].filter((id) => !toMark.includes(id));
+    if (missing.length > 0 || unknown.length > 0) {
+      throw new BadRequestException({
+        message: 'Mark every student of the class, and only them',
+        code: ATTENDANCE_ERRORS.ROLL_CALL_INCOMPLETE,
+        details: { missing, unknown },
+      });
+    }
+
+    const summary = { present: 0, absent: 0, leave: 0, changed: 0, unchanged: 0 };
+    await this.dataSource.transaction(async (manager) => {
+      const created = item.session ?? (await this.sessions.ensureSession(manager, organizationId, ref.section_id, ref.slot.id, date, item.window));
+      const session = await manager.getRepository(ClassSessionEntity).findOneOrFail({ where: { id: created.id }, lock: { mode: 'pessimistic_write' } });
+      if (session.status === ClassSessionStatusEnum.CANCELLED) {
+        throw new ConflictException({ message: 'This class was cancelled', code: ATTENDANCE_ERRORS.ROLL_CALL_NOT_NOW });
+      }
+      const records = manager.getRepository(AttendanceRecordEntity);
+      const saved = await records.find({ where: { organization_id: organizationId, class_attendance_id: session.id }, lock: { mode: 'pessimistic_write' } });
+      const byPerson = new Map(saved.map((record) => [record.person_id, record]));
+      const now = new Date();
+      const insert = (personId: string, personType: AttendancePersonTypeEnum, status: AttendanceStatusEnum, leaveRequestId: string | null = null) =>
+        records
+          .createQueryBuilder()
+          .insert()
+          .into(AttendanceRecordEntity)
+          .values({
+            organization_id: organizationId,
+            class_attendance_id: session.id,
+            date,
+            person_id: personId,
+            person_type: personType,
+            status,
+            source: AttendanceRecordSourceEnum.ROLL_CALL,
+            leave_request_id: leaveRequestId,
+            updated_by: userId,
+            updated_at: now,
+          })
+          .orIgnore()
+          .execute();
+
+      for (const studentId of item.roster.map((row) => row.student_id)) {
+        const existing = byPerson.get(studentId);
+        const leave = onLeave.get(studentId);
+        if (leave) {
+          if (!existing) await insert(studentId, AttendancePersonTypeEnum.STUDENT, AttendanceStatusEnum.LEAVE, leave.id);
+          summary.leave++;
+          continue;
+        }
+        const status = marks.get(studentId) as AttendanceStatusEnum;
+        if (status === AttendanceStatusEnum.PRESENT) summary.present++;
+        else summary.absent++;
+        if (!existing) {
+          await insert(studentId, AttendancePersonTypeEnum.STUDENT, status);
+        } else if (existing.status === status) {
+          summary.unchanged++;
+        } else {
+          await records.update({ id: existing.id }, { status, late_minutes: null, source: AttendanceRecordSourceEnum.ROLL_CALL, updated_by: userId, updated_at: now });
+          await manager.getRepository(AttendanceCorrectionEntity).insert({
+            organization_id: organizationId,
+            record_id: existing.id,
+            old_status: existing.status,
+            new_status: status,
+            reason: ROLL_CALL_CHANGE_REASON,
+            corrected_by: userId,
+          });
+          summary.changed++;
+        }
+      }
+      // The teacher who calls the roll is in class.
+      if (teacherOf(ref.slot, session) === userId && !byPerson.has(userId)) {
+        await insert(userId, AttendancePersonTypeEnum.TEACHER, AttendanceStatusEnum.PRESENT);
+      }
+    });
+
+    this.audit.record({
+      action: AUDIT_ACTIONS.ATTENDANCE_ROLL_CALL,
+      organizationId,
+      actorId: userId,
+      entityType: 'section',
+      entityId: ref.section_id,
+      after: { date, slot_id: ref.slot.id, ...summary },
+    });
+    // A day already over (a past roll filled in by staff) sends its held-back absence SMS now; today's go at 23:59.
+    try {
+      await this.alerts.releaseHeldAbsences(organizationId, [date], item.roster.map((row) => row.student_id));
+    } catch (error) {
+      this.logger.error(`Absence SMS after a roll call failed: ${(error as Error).message}`);
+    }
     return this.detail(tenant, userId, slotId, date);
   }
 
@@ -672,6 +809,12 @@ export class SectionAttendanceService {
         leave,
         cancelled,
         can_correct: !closed && !cancelled && date <= today && now >= window.starts_at && (isManager(tenant) || date >= addDays(today, -TEACHER_CORRECTION_DAYS)),
+        can_take_roll_call:
+          context.mode === SectionAttendanceModeEnum.ROLL_CALL &&
+          !closed &&
+          !cancelled &&
+          now >= window.opens_at &&
+          (date === today || (date < today && isManager(tenant))),
         can_cancel: !closed && !cancelled && date >= today && date <= addDays(today, CANCEL_AHEAD_DAYS) && now < window.ends_at,
         can_restore: cancelled && !closed && now < window.ends_at,
         can_change:
@@ -734,6 +877,8 @@ export class SectionAttendanceService {
           }
         : null,
       can_correct: item.can_correct,
+      can_take_roll_call: item.can_take_roll_call,
+      roll_call_taken: item.records.some((record) => record.source === AttendanceRecordSourceEnum.ROLL_CALL && record.person_type === AttendancePersonTypeEnum.STUDENT),
       can_cancel: item.can_cancel,
       can_restore: item.can_restore,
       can_change: item.can_change,

@@ -218,7 +218,7 @@ Guardians have no login. They receive SMS and PDF reports.
 This replaces the earlier "daily presence + roll call" design. Story IDs are kept; changed stories say so.
 
 - **Class-based.** Attendance is taken per class session: one session each time a section (batch) meets on its schedule. A school section meets once a day, so it has one session a day; a coaching batch has one per meeting. There is no check-in per subject period.
-- **No time wasted.** Students check themselves in. Late and Absent are worked out by the system. Teachers only correct mistakes and mark closures. Nobody takes a roll call.
+- **No time wasted.** Students check themselves in. Late and Absent are worked out by the system. Teachers only correct mistakes and mark closures. Nobody takes a roll call, unless a section chooses it (ATT-21, added 5 Dec 2026).
 - **Where.** In-person classes accept check-ins only inside the radius of the section's branch. Online classes accept them from anywhere, and the teacher can correct them by hand if they want to.
 - **Branches.** An organisation can have branches (e.g. Motijheel, Farmgate, Badda), each with its own pin and radius. An organisation without branches has one hidden default branch, so the rules are the same everywhere. A section (batch) belongs to one branch.
 - **Paper register instead.** A section can be set to keep attendance on paper (khata-kolom) instead of self check-in; its attendance is then imported from a CSV file.
@@ -303,6 +303,21 @@ A day with more than one class (e.g. two batches) shows one dot per class; month
 
 - The section view lists every student with their status for the session; the teacher can change any status (e.g. Absent → Present for a student whose phone had no internet).
 - Every change is a correction (ATT-12).
+
+**ATT-21 · Teacher roll call, as an option (Should, added 5 Dec 2026)** As a teacher in a physical class, I want to call the roll myself so that attendance works where students don't check in on a phone.
+
+- **A third attendance method per section,** beside self check-in and the paper register. Other sections are unchanged. It comes from teacher feedback during beta promotion and reverses the 5 Nov "no roll call" rule *only as an option*.
+- **Two ways on one screen:**
+  - mark each student Present or Absent; or
+  - start with everyone present and tick only who is absent.
+
+  Both send every student. Students on approved leave are left out and saved as Leave.
+- **Who and when:**
+  - the teacher can take or change the roll from check-in opening until the end of that school day, and changes leave a trail;
+  - after that, the teacher corrects with a reason (ATT-12);
+  - owners, admins and staff may fill in a past day.
+- **Nothing automatic:** nobody is marked Absent automatically. Until the roll is in, the class shows "not recorded" and the guardians' absence SMS wait, as for a paper register.
+- **Reports:** the same records, reports and monthly register.
 
 **ATT-08 · Class photo as proof (Could, later)** Kept for later; not needed for self check-in.
 

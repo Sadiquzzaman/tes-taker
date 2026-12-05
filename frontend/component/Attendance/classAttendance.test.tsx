@@ -39,6 +39,8 @@ const SUMMARY: ClassSessionSummary = {
   counts: { students: 2, present: 0, late: 1, absent: 1, leave: 0, waiting: 0, flagged: 1 },
   cancelled: null,
   can_correct: true,
+  can_take_roll_call: false,
+  roll_call_taken: false,
   can_cancel: false,
   can_restore: false,
   change: null,

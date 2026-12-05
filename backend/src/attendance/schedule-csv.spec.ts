@@ -32,9 +32,11 @@ describe('schedule CSV cells', () => {
     expect(parseClassType('hybrid')).toBeNull();
     expect(parseMode('Paper register')).toBe(SectionAttendanceModeEnum.PAPER_REGISTER);
     expect(parseMode('self check-in')).toBe(SectionAttendanceModeEnum.SELF_CHECKIN);
+    expect(parseMode('Roll call')).toBe(SectionAttendanceModeEnum.ROLL_CALL);
+    expect(parseMode('রোল কল')).toBe(SectionAttendanceModeEnum.ROLL_CALL);
     expect(parseMode('খাতা')).toBe(SectionAttendanceModeEnum.PAPER_REGISTER);
     expect(parseMode(' ')).toBeUndefined();
-    expect(parseMode('roll call')).toBeNull();
+    expect(parseMode('fingerprint')).toBeNull();
     expect(parseGrace('10')).toBe(10);
     expect(parseGrace('5 min')).toBe(5);
     expect(parseGrace('০')).toBe(0);

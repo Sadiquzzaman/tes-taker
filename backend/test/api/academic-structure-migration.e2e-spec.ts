@@ -1,3 +1,4 @@
+import { RollCall1756580000000 } from '../../src/migrations/1756580000000-RollCall';
 import { DeepPartial } from 'typeorm';
 import { ClassSessionChanges1756300000000 } from '../../src/migrations/1756300000000-ClassSessionChanges';
 import { currentYearIn } from '../../src/academics/academic-sessions.service';
@@ -219,6 +220,8 @@ describe('AcademicStructure migration', () => {
       await branchManagers.up(runner);
       await ieltsGuardians.up(runner);
       await ieltsCourses.up(runner);
+      // The roll-call values (5 Dec 2026) on the attendance enums recreated above come back too.
+      await new RollCall1756580000000().up(runner);
     } finally {
       await runner.release();
     }

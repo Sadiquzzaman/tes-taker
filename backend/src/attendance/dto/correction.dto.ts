@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { AttendanceStatusEnum } from '../entities/attendance-record.entity';
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -75,4 +75,30 @@ export class ChangeClassDto {
   @IsString()
   @MaxLength(300)
   note?: string;
+}
+
+/** Statuses a roll call sets (5 Dec 2026): Present or Absent; approved leave is kept as it is. */
+export const ROLL_CALL_STATUSES = [AttendanceStatusEnum.PRESENT, AttendanceStatusEnum.ABSENT] as const;
+
+export class RollCallMarkDto {
+  @ApiProperty()
+  @IsUUID()
+  student_id: string;
+
+  @ApiProperty({ enum: ROLL_CALL_STATUSES })
+  @IsIn(ROLL_CALL_STATUSES)
+  status: AttendanceStatusEnum;
+}
+
+/**
+ * A roll call (5 Dec 2026): every student of the class with Present or Absent. Both screen modes
+ * ("mark each student" and "everyone present, tick the absent") send the full list.
+ */
+export class RollCallDto {
+  @ApiProperty({ type: [RollCallMarkDto] })
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => RollCallMarkDto)
+  marks: RollCallMarkDto[];
 }

@@ -71,9 +71,11 @@ const MODES: Record<string, SectionAttendanceModeEnum> = {
   'নিজে চেক-ইন': SectionAttendanceModeEnum.SELF_CHECKIN,
   paper_register: SectionAttendanceModeEnum.PAPER_REGISTER, 'paper register': SectionAttendanceModeEnum.PAPER_REGISTER,
   paper: SectionAttendanceModeEnum.PAPER_REGISTER, 'কাগজের খাতা': SectionAttendanceModeEnum.PAPER_REGISTER, খাতা: SectionAttendanceModeEnum.PAPER_REGISTER,
+  roll_call: SectionAttendanceModeEnum.ROLL_CALL, 'roll call': SectionAttendanceModeEnum.ROLL_CALL, 'roll-call': SectionAttendanceModeEnum.ROLL_CALL,
+  'রোল কল': SectionAttendanceModeEnum.ROLL_CALL, 'নাম ডাকা': SectionAttendanceModeEnum.ROLL_CALL,
 };
 
-/** "Self check-in" / "paper register" (English or Bangla); undefined for an empty cell, null if unknown. */
+/** "Self check-in" / "paper register" / "roll call" (English or Bangla); undefined for an empty cell, null if unknown. */
 export function parseMode(cell: string | undefined): SectionAttendanceModeEnum | null | undefined {
   const value = clean(cell);
   if (!value) return undefined;

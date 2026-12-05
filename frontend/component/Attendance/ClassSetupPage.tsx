@@ -13,7 +13,7 @@ import { type IsoDay, SCHOOL_WEEK } from "@/utils/schoolDate";
 import ApplySettingsDialog from "./ApplySettingsDialog";
 
 const CLASS_TYPES: SectionClassType[] = ["IN_PERSON", "ONLINE"];
-const MODES: SectionAttendanceMode[] = ["SELF_CHECKIN", "PAPER_REGISTER"];
+const MODES: SectionAttendanceMode[] = ["SELF_CHECKIN", "PAPER_REGISTER", "ROLL_CALL"];
 const GRACE_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60];
 
 /**

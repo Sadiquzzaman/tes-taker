@@ -36,7 +36,7 @@ export const LEGEND: CalendarStatus[] = ["UPCOMING", "PRESENT", "LATE", "ABSENT"
 /** The status a class shows today: cancelled, its record, or where its check-in window stands. */
 export const todayStatus = (item: MyClass): CalendarStatus =>
   (item.blocked === "CANCELLED" ? "CANCELLED" : null) ??
-  item.record?.status ?? (item.blocked === "CLOSED_DAY" ? "CLOSED_DAY" : item.state === "OPEN" ? "OPEN" : item.state === "UPCOMING" ? "UPCOMING" : item.mode === "PAPER_REGISTER" ? "NOT_RECORDED" : "ABSENT");
+  item.record?.status ?? (item.blocked === "CLOSED_DAY" ? "CLOSED_DAY" : item.state === "OPEN" ? "OPEN" : item.state === "UPCOMING" ? "UPCOMING" : item.mode === "PAPER_REGISTER" || item.mode === "ROLL_CALL" ? "NOT_RECORDED" : "ABSENT");
 
 /** Where the browser is, with high accuracy and no cached position (ATT-04). */
 export const currentPosition = (): Promise<GeolocationPosition> =>
