@@ -13,7 +13,17 @@ export enum SectionClassTypeEnum {
 export enum SectionAttendanceModeEnum {
   SELF_CHECKIN = 'SELF_CHECKIN',
   PAPER_REGISTER = 'PAPER_REGISTER',
+  /** The teacher calls the roll in class (5 Dec 2026): mark each student, or everyone present but the absent. */
+  ROLL_CALL = 'ROLL_CALL',
 }
+
+/**
+ * Modes where staff enter the marks (a paper register or a roll call), not the students: nobody
+ * checks in, the closing job saves no Absent, and a student without a mark is "not recorded" and
+ * holds back the absence SMS until the marks are in.
+ */
+export const isStaffEntered = (mode: SectionAttendanceModeEnum | undefined): boolean =>
+  mode === SectionAttendanceModeEnum.PAPER_REGISTER || mode === SectionAttendanceModeEnum.ROLL_CALL;
 
 /**
  * A section's attendance setup (ATT-16). Owned by the attendance module because `sections` belongs

@@ -19,7 +19,7 @@ import { countsFor } from './class-session-time';
 import { ClassSessionsService, sessionKey } from './class-sessions.service';
 import { AttendancePersonTypeEnum, AttendanceRecordEntity, AttendanceStatusEnum } from './entities/attendance-record.entity';
 import { ClassSessionStatusEnum } from './entities/class-session.entity';
-import { SectionAttendanceModeEnum } from './entities/section-attendance-settings.entity';
+import { isStaffEntered } from './entities/section-attendance-settings.entity';
 import { SessionClosingService } from './session-closing.service';
 
 /** The day's absence SMS go out from this time in the organisation's time zone (ATT-10: 11:59 PM). */
@@ -280,7 +280,7 @@ export class AttendanceAlertsService {
   }
 
   /**
-   * Students whose paper register for `date` is not in yet: they have a paper-register class that
+   * Students whose paper register or roll call for `date` is not in yet: they have such a class that
    * day (not cancelled, joined before it started) with no record for them.
    */
   private async paperRegisterStudents(organizationId: string, date: string): Promise<Set<string>> {
@@ -290,7 +290,7 @@ export class AttendanceAlertsService {
     const contexts = await this.sessions.contexts(organizationId, [...bySection.keys()]);
     const timeZone = await this.orgSettings.timeZone(organizationId);
     const paper = [...bySection]
-      .filter(([sectionId]) => contexts.get(sectionId)?.mode === SectionAttendanceModeEnum.PAPER_REGISTER)
+      .filter(([sectionId]) => isStaffEntered(contexts.get(sectionId)?.mode))
       .map(([sectionId, slots]) => [sectionId, slots.filter((slot) => slot.day_of_week === isoDayOf(date))] as const)
       .filter(([, slots]) => slots.length > 0);
     if (paper.length === 0) return new Set();

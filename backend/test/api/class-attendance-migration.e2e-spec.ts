@@ -1,3 +1,4 @@
+import { RollCall1756580000000 } from '../../src/migrations/1756580000000-RollCall';
 import { ClassAttendance1756230000000 } from '../../src/migrations/1756230000000-ClassAttendance';
 import { ClassSessionChanges1756300000000 } from '../../src/migrations/1756300000000-ClassSessionChanges';
 import { ClassSessionCloseCancel1756240000000 } from '../../src/migrations/1756240000000-ClassSessionCloseCancel';
@@ -81,6 +82,8 @@ describe('ClassAttendance migration', () => {
       await new LeaveRequests1756250000000().up(runner);
       // P5-04's one-day change columns on class_attendance come back too.
       await new ClassSessionChanges1756300000000().up(runner);
+      // The roll-call values (5 Dec 2026) on the attendance enums recreated above come back too.
+      await new RollCall1756580000000().up(runner);
     } finally {
       await runner.release();
     }

@@ -40,7 +40,7 @@ import { ClassSessionStatusEnum } from './entities/class-session.entity';
 import { SectionAttendanceModeEnum, SectionClassTypeEnum } from './entities/section-attendance-settings.entity';
 
 /** Why a class takes no self check-in today, or null when it does. */
-export type CheckInBlock = 'CLOSED_DAY' | 'CANCELLED' | 'PAPER_REGISTER' | 'NO_PIN' | 'SESSION_CLOSED' | null;
+export type CheckInBlock = 'CLOSED_DAY' | 'CANCELLED' | 'PAPER_REGISTER' | 'ROLL_CALL' | 'NO_PIN' | 'SESSION_CLOSED' | null;
 
 /** One of the caller's classes on a day, with the check-in window and their own record. */
 export interface MyClassView {
@@ -183,6 +183,9 @@ export class CheckInService {
     if (context.mode === SectionAttendanceModeEnum.PAPER_REGISTER) {
       throw new ConflictException({ message: 'This class keeps attendance on paper', code: ATTENDANCE_ERRORS.CHECKIN_PAPER_REGISTER });
     }
+    if (context.mode === SectionAttendanceModeEnum.ROLL_CALL) {
+      throw new ConflictException({ message: 'The teacher takes the roll in this class', code: ATTENDANCE_ERRORS.CHECKIN_ROLL_CALL });
+    }
     const saved = (await this.sessions.savedSessions(organizationId, [slot.id], date, date)).get(sessionKey(slot.id, date));
     if (saved?.status === ClassSessionStatusEnum.CANCELLED) {
       throw new ConflictException({ message: 'This class is cancelled today', code: ATTENDANCE_ERRORS.CHECKIN_CANCELLED });
@@ -315,6 +318,8 @@ export class CheckInService {
         ? 'CANCELLED'
         : context.mode === SectionAttendanceModeEnum.PAPER_REGISTER
         ? 'PAPER_REGISTER'
+        : context.mode === SectionAttendanceModeEnum.ROLL_CALL
+        ? 'ROLL_CALL'
         : inPerson && (context.branch.geo_lat === null || context.branch.geo_lng === null)
           ? 'NO_PIN'
           : null;

@@ -618,6 +618,24 @@ Departments, programmes, prerequisites, credit-weighted CGPA and registration wi
 - **Print / Save as PDF:** each tab has a print sheet rendered under `<body>` and shown only when printing. It has the organisation, the title, the section and month (or date or period) and the letter legend, with A4 landscape, the header row repeated on every page, rows never split, and each section of the daily summary kept together. The browser's print writes the PDF, so Bangla is shaped by the browser's fonts. **No PDF or Excel package:** jsPDF does not shape Bangla conjuncts, and a real .xlsx needs a package (TODO).
 - All text in English and Bangla, with Bangla digits in Bangla.
 
+**Teacher roll call (ATT-21, 5 Dec 2026).**
+- **Data:** `section_attendance_mode` has a third value, `ROLL_CALL`, and records made by it have source `ROLL_CALL` (migration `1756580000000-RollCall`, enum values only).
+- **Staff-entered modes** (`isStaffEntered`: paper register and roll call) share these rules:
+  - no self check-in (409 `ATTENDANCE_CHECKIN_ROLL_CALL`);
+  - the closing job saves no Absent;
+  - a student without a mark is `NOT_RECORDED` and holds back their absence SMS.
+- **API:** `POST /attendance/sessions/:slotId/:date/roll-call` with `{ marks: [{ student_id, status: PRESENT|ABSENT }] }`.
+  - It must cover every student of the class who is not on approved leave (400 `ATTENDANCE_ROLL_CALL_INCOMPLETE` with `missing`/`unknown`). Those on leave are saved as LEAVE.
+  - The calling teacher, if they teach the class, is saved as Present.
+  - A changed mark updates the record and adds an `attendance_corrections` row ("Roll call changed").
+  - It writes the audit row `attendance.roll_call` with the counts, then releases held-back absence SMS for a day that has already ended.
+- **When:**
+  - teachers from check-in opening until the end of that day;
+  - owners, admins and assistants also any past day of an open session;
+  - otherwise 409 `ATTENDANCE_ROLL_CALL_NOT_NOW`. A section in another mode gets 409 `ATTENDANCE_ROLL_CALL_NOT_ROLL_CALL`.
+- **The class view** adds `can_take_roll_call` and `roll_call_taken`.
+- **Web:** Class setup offers "Teacher roll call". The class drawer shows the roll-call panel, and the class list a Roll taken / not taken pill.
+
 ### 9.5 Homework
 
 | Table | Status | Purpose and key columns |

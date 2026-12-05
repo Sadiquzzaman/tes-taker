@@ -3600,7 +3600,8 @@
     },
     "modes": {
       "SELF_CHECKIN": "Self check-in",
-      "PAPER_REGISTER": "Paper register"
+      "PAPER_REGISTER": "Paper register",
+      "ROLL_CALL": "Teacher roll call"
     },
     "graceDefault": "Default ({minutes, number} min)",
     "graceMinutes": "{minutes, number} min",
@@ -3720,7 +3721,8 @@
     "blocked": {
       "PAPER_REGISTER": "Attendance for this class is kept on paper.",
       "NO_PIN": "The check-in location of this class isn't set yet. Ask your admin.",
-      "CANCELLED": "This class is cancelled today."
+      "CANCELLED": "This class is cancelled today.",
+      "ROLL_CALL": "Your teacher takes the roll in this class."
     },
     "flag": {
       "EDGE_ACCURACY": "Saved, but your location was unclear near the edge; your teacher may check it.",
@@ -3764,7 +3766,8 @@
       "ATTENDANCE_CHECKIN_PAPER_REGISTER": "Attendance for this class is kept on paper.",
       "ATTENDANCE_CHECKIN_NO_CLASS_TODAY": "This class doesn't meet today.",
       "ATTENDANCE_CHECKIN_NOT_YOUR_CLASS": "You can check in only to your own classes.",
-      "ATTENDANCE_CHECKIN_CANCELLED": "This class is cancelled today."
+      "ATTENDANCE_CHECKIN_CANCELLED": "This class is cancelled today.",
+      "ATTENDANCE_CHECKIN_ROLL_CALL": "Your teacher takes the roll in this class; you don't need to check in."
     },
     "onLeaveToday": "You're on approved leave today. Your classes count as Leave unless you check in.",
     "leaveLink": "Leave"
@@ -3893,6 +3896,33 @@
       "undo": "Undo change",
       "editChange": "Edit change",
       "open": "Change time or teacher"
+    },
+    "rollCall": {
+      "title": "Roll call",
+      "taken": "Roll taken",
+      "notTaken": "Roll not taken yet",
+      "closedTaken": "The roll was taken. It can be changed until the end of the class day; after that, correct a student with a reason.",
+      "closedNotTaken": "The roll can be called from the start of the class until the end of that day.",
+      "how": "How to take the roll",
+      "modeAbsentOnly": "Everyone present: tick who is absent",
+      "modeEach": "Mark each student",
+      "modeAbsentOnlyHint": "Every student is present unless you tick them as absent.",
+      "modeEachHint": "Choose Present or Absent for every student.",
+      "noStudents": "No students to mark in this class.",
+      "listLabel": "Students on the roll",
+      "present": "Present",
+      "absent": "Absent",
+      "onLeave": "On approved leave (saved as Leave): {names}",
+      "summary": "{present, number} present, {absent, number} absent",
+      "marked": "{marked, number} of {total, number} marked",
+      "save": "Save roll call",
+      "saveChanges": "Save changes",
+      "savedToast": "Roll call saved for {section}",
+      "errors": {
+        "ATTENDANCE_ROLL_CALL_NOT_NOW": "The roll can't be called now: from the start of the class until the end of that day only.",
+        "ATTENDANCE_ROLL_CALL_INCOMPLETE": "The class list changed. Close and open the class again, then mark every student.",
+        "ATTENDANCE_ROLL_CALL_NOT_ROLL_CALL": "This class doesn't take attendance by roll call."
+      }
     }
   },
   "leave": {
@@ -4007,7 +4037,8 @@
     "section": "[[Section]]",
     "mode": {
       "SELF_CHECKIN": "Self check-in",
-      "PAPER_REGISTER": "Paper register"
+      "PAPER_REGISTER": "Paper register",
+      "ROLL_CALL": "Teacher roll call"
     },
     "previousMonth": "Previous month",
     "nextMonth": "Next month",

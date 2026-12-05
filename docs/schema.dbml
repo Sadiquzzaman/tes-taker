@@ -565,7 +565,7 @@ Table daily_attendance {
 }
 
 Enum section_class_type { IN_PERSON ONLINE }
-Enum section_attendance_mode { SELF_CHECKIN PAPER_REGISTER }
+Enum section_attendance_mode { SELF_CHECKIN PAPER_REGISTER ROLL_CALL }
 
 Table section_attendance_settings {
   id uuid [pk, note: 'base-entity id; section_id is unique']
@@ -580,7 +580,7 @@ Table section_attendance_settings {
 Enum class_session_status { SCHEDULED CLOSED CANCELLED }
 Enum attendance_status { PRESENT LATE ABSENT LEAVE }
 Enum attendance_person_type { STUDENT TEACHER }
-Enum attendance_record_source { SELF AUTO_ABSENT IMPORT CORRECTION }
+Enum attendance_record_source { SELF AUTO_ABSENT IMPORT CORRECTION ROLL_CALL }
 
 Table class_attendance {
   id uuid [pk]
@@ -619,7 +619,7 @@ Table class_attendance_records {
   status attendance_status [not null]
   checked_in_at timestamptz [note: 'server time of a self check-in']
   late_minutes smallint [note: 'minutes after the start (Late only); CHECK >= 0']
-  source attendance_record_source [not null, note: 'IMPORT = paper register (P3-05); a changed mark adds an attendance_corrections row']
+  source attendance_record_source [not null, note: 'IMPORT = paper register (P3-05); ROLL_CALL = teacher roll call (ATT-21, 5 Dec 2026); a changed mark adds an attendance_corrections row']
   geo_lat numeric(9,6) [note: 'in-person self check-in only; never returned by the API; used for the impossible-jump flag']
   geo_lng numeric(9,6)
   distance_m int [note: 'metres from the branch pin']

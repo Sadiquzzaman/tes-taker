@@ -16,7 +16,7 @@ import { ClassSessionsService, coveredByOther, recordView, RecordView, SectionCo
 import { CheckInService, MySlot } from './check-in.service';
 import { AttendancePersonTypeEnum, AttendanceRecordEntity, AttendanceStatusEnum } from './entities/attendance-record.entity';
 import { ClassSessionEntity, ClassSessionStatusEnum } from './entities/class-session.entity';
-import { SectionAttendanceModeEnum } from './entities/section-attendance-settings.entity';
+import { isStaffEntered } from './entities/section-attendance-settings.entity';
 
 /**
  * A class on the calendar (spec Epic 1, "Calendar colours"): UPCOMING (grey), OPEN (check-in open
@@ -198,7 +198,7 @@ export function statusOf(
   if (closed) return 'CLOSED_DAY';
   if (onLeave) return AttendanceStatusEnum.LEAVE;
   if (state === 'UPCOMING') return 'UPCOMING';
-  if (context.mode === SectionAttendanceModeEnum.PAPER_REGISTER) return 'NOT_RECORDED';
+  if (isStaffEntered(context.mode)) return 'NOT_RECORDED';
   return state === 'OPEN' ? 'OPEN' : AttendanceStatusEnum.ABSENT;
 }
 

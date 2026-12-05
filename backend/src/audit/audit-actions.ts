@@ -114,6 +114,8 @@ export const AUDIT_ACTIONS = {
   ATTENDANCE_AUTO_ABSENT: 'attendance.auto_absent',
   // A paper register imported for a section and month (its teachers, owners, admins; ATT-17)
   ATTENDANCE_IMPORT: 'attendance.import',
+  /** A teacher's roll call for one class (5 Dec 2026), with the counts. */
+  ATTENDANCE_ROLL_CALL: 'attendance.roll_call',
   // Leave requests (students, teachers and approvers; ATT-09, ATT-11)
   LEAVE_APPLY: 'leave.apply',
   LEAVE_APPROVE: 'leave.approve',
