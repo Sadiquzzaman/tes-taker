@@ -1,4 +1,5 @@
 import { AccountSubscriptions1755300000000 } from '../../src/migrations/1755300000000-AccountSubscriptions';
+import { OptionalFeatures1756570000000 } from '../../src/migrations/1756570000000-OptionalFeatures';
 import { OrganizationKindEnum } from '../../src/organizations/enums/organization-kind.enum';
 import { factories } from '../support/factories';
 import { createTestApp, TestApp } from '../support/test-app';
@@ -59,6 +60,8 @@ describe('AccountSubscriptions migration', () => {
 
       await migration.up(runner);
       await migration.up(runner);
+      // A later migration adds to feature_requests, which down dropped (5 Dec 2026).
+      await new OptionalFeatures1756570000000().up(runner);
 
       // The solo teacher's plan is on their SOLO organisation, with the override moved over.
       const [activeRow] = await query(`SELECT organization_id, status FROM account_subscriptions WHERE id = $1`, [active.id]);
