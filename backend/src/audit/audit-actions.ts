@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   SUBSCRIPTION_OVERRIDE_REMOVE: 'subscription.override_remove',
   PAYMENT_CONFIRM: 'payment.confirm',
   FEATURE_REQUEST_HANDLED: 'feature_request.handled',
+  FEATURE_REQUEST_REJECTED: 'feature_request.rejected',
 
   // Accounts (platform admin)
   ORGANIZATION_APPROVE: 'organization.approve',

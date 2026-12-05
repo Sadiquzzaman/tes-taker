@@ -1947,7 +1947,9 @@
       "kinds": {
         "organizations": "প্রতিষ্ঠান",
         "solo": "একক শিক্ষক"
-      }
+      },
+      "approveFeatures": "এখনই চালু করুন (ঐচ্ছিক)",
+      "approveFeaturesHint": "নতুন প্রতিষ্ঠানের সব ঐচ্ছিক ফিচার বন্ধ থাকে। যা দরকার তাতে টিক দিন; পরে প্ল্যান ও ফিচার থেকে বদলাতে পারবেন।"
     },
     "subjects": {
       "title": "বিষয়",
@@ -2045,7 +2047,16 @@
       "savedTitle": "সংরক্ষিত",
       "saved": "প্রতিষ্ঠানটি পরের বার পেজ খুললে পরিবর্তন দেখবে।",
       "recentChanges": "সাম্প্রতিক পরিবর্তন",
-      "noSms": "SMS নেই"
+      "noSms": "SMS নেই",
+      "optionalHeading": "ঐচ্ছিক ফিচার",
+      "optionalIntroOff": "এই প্রতিষ্ঠানের সব ঐচ্ছিক ফিচার শুরুতে বন্ধ ছিল। যেগুলো দরকার, সেগুলো চালু করুন।",
+      "optionalIntroPlan": "এই প্রতিষ্ঠানটি ঐচ্ছিক ফিচার চালুর আগের: আপনি কোনোটি বদলানো পর্যন্ত এগুলো এর প্ল্যান অনুযায়ী চলে।",
+      "statusOn": "চালু",
+      "statusOff": "বন্ধ",
+      "statusRequested": "অনুরোধ করা হয়েছে",
+      "requestedBy": "{date} তারিখে {name} চেয়েছেন",
+      "approveRequest": "মঞ্জুর",
+      "rejectRequest": "প্রত্যাখ্যান"
     },
     "featureRequests": {
       "title": "ফিচারের অনুরোধ",
@@ -2054,7 +2065,8 @@
       "askedBy": "অনুরোধকারী",
       "statuses": {
         "OPEN": "খোলা",
-        "HANDLED": "সম্পন্ন"
+        "HANDLED": "সম্পন্ন",
+        "REJECTED": "প্রত্যাখ্যাত"
       },
       "handledTitle": "সম্পন্ন চিহ্নিত",
       "handled": "অনুরোধটি বন্ধ হয়েছে।",
@@ -2064,7 +2076,13 @@
       "grantedTitle": "ফিচার চালু হয়েছে",
       "granted": "{organization} এখন {feature} ব্যবহার করতে পারবে। অনুরোধটি বন্ধ হয়েছে।",
       "closeOnlyTitle": "চালু না করে বন্ধ করবেন?",
-      "closeOnlyDetail": "{organization} {feature} পাবে না। গ্রাহককে অন্যভাবে উত্তর দিয়ে থাকলে তবেই এভাবে বন্ধ করুন।"
+      "closeOnlyDetail": "{organization} {feature} পাবে না। গ্রাহককে অন্যভাবে উত্তর দিয়ে থাকলে তবেই এভাবে বন্ধ করুন।",
+      "reject": "প্রত্যাখ্যান",
+      "rejectTitle": "{organization}-এর জন্য {feature} প্রত্যাখ্যান করবেন?",
+      "rejectReason": "কারণ (ঐচ্ছিক)",
+      "rejectHint": "যিনি চেয়েছেন, তিনি এটি তাঁর নোটিফিকেশনে দেখবেন।",
+      "rejectedTitle": "অনুরোধ প্রত্যাখ্যাত",
+      "rejected": "{organization}-কে জানানো হয়েছে যে {feature} মঞ্জুর হয়নি।"
     },
     "smsCredits": {
       "heading": "SMS ক্রেডিট",

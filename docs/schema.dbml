@@ -37,6 +37,7 @@ Table organizations {
   rejected_reason text
   reviewed_by uuid
   reviewed_at timestamptz
+  optional_features_off boolean [not null, default: false, note: 'BUILT 5 Dec 2026 (migration OptionalFeatures): true for organisations created since; their optional features (attendance, homework, calendar, performance, chat, resources, integrity) are off unless a platform admin switches them on']
   Note: 'CHANGED'
 }
 
@@ -143,7 +144,7 @@ Table feature_overrides {
   Note: 'P2-02 — replaces teacher_subscriptions.overrides; expired rows are ignored'
 }
 
-Enum feature_request_status { OPEN HANDLED }
+Enum feature_request_status { OPEN HANDLED REJECTED }
 
 Table feature_requests {
   id uuid [pk]
@@ -153,6 +154,8 @@ Table feature_requests {
   note text
   status feature_request_status [not null, default: 'OPEN']
   handled_at timestamptz
+  handled_by uuid [note: 'BUILT 5 Dec 2026: who granted, closed or rejected it']
+  decision_note varchar(500) [note: 'the reason given when rejecting; shown to the requester in-app']
   Indexes {
     (status, created_at)
   }

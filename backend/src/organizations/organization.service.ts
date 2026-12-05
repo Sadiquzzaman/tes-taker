@@ -145,6 +145,8 @@ export class OrganizationsService {
         public_id: organizationNumber,
         organization_number: organizationNumber,
         status: OrganizationStatusEnum.PENDING,
+        // Optional features stay off until a platform admin switches them on (5 Dec 2026).
+        optional_features_off: true,
         ...(ielts
           ? { kind: OrganizationKindEnum.IELTS_CENTRE, workspace_type: WorkspaceTypeEnum.IELTS, level_labels: LEVEL_LABEL_PRESETS[LevelLabelPresetEnum.COURSE_BATCH] }
           : {}),

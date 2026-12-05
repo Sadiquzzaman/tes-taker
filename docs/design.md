@@ -257,6 +257,19 @@ All jobs run in the worker on BullMQ.
 
 * **Built in P3-01 (decided):** `attendance` is the first epic key and the first whole-feature gate: `@RequiresFeature('attendance')` on `/attendance/settings` and `/holidays` (holidays move to "`attendance` or `calendar`" when P5 adds the `calendar` key), and the first menu items with `feature` (Attendance settings, Holidays). The Premium and Pro presets include it for new installs only; existing plans are switched on in Admin → Plans. The method keys (`attendance.zkteco`, `attendance.app_checkin`, `attendance.selfie`) are added with those methods.
 
+**Optional features per organisation (owner brief, 5 Dec 2026, decided by me on the owner's go-ahead).**
+- **Optional features:** attendance, homework, calendar, performance, chat, resources and integrity (`OPTIONAL_FEATURE_KEYS`). Fees will join them with fee collection.
+- **New organisations start with every optional feature off,** whatever their plan includes. That covers sign-up registrations and solo workspaces. A feature is on only while a platform admin has switched it on (a feature override).
+  - The flag is `organizations.optional_features_off`, set at creation (migration `1756570000000-OptionalFeatures`).
+  - `EntitlementsService` applies it, reading the flag through `to_jsonb` so it can't fail in the minutes before the migration runs.
+  - Removing an optional override goes back to off, not to the plan.
+- **Existing organisations keep following their plan.** Their flag is false.
+- **The core still follows the plan:** classes, tests, results, question types and proctoring. `ielts` follows the plan as before.
+- **Feature requests** can also be rejected (`PATCH /subscriptions/admin/feature-requests/:id/reject`, optional reason): status `REJECTED`, with `decision_note` and `handled_by`. The requester hears the outcome in-app only (`feature_request.granted` / `feature_request.rejected`).
+- **Admin → Organisations → Plan & features** starts with *Optional features*: each with On, Off or Requested (who asked, when, their note), an instant switch, and Approve/Reject for open requests. `GET …/entitlements` adds `optional_features`, `optional_features_off` and `pending_requests`.
+- **Approving a registration** offers ticks to switch optional features on at once.
+
+
 ### 8.4 Real-time
 
 - Socket.IO with `@socket.io/redis-adapter`, authenticated with the JWT in the handshake. The ALB uses sticky sessions for the WebSocket upgrade.

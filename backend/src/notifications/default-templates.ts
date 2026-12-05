@@ -183,6 +183,10 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
   { event_type: NOTIFICATION_EVENTS.SMS_LOW_CREDIT, channel: IN_APP, locale: 'bn', subject: 'SMS ক্রেডিট কমে আসছে', body: 'এই মাসে {{organization_name}}-এর {{credits_left}}টি SMS ক্রেডিট বাকি।' },
   { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_CREATED, channel: IN_APP, locale: 'en', subject: 'Feature request: {{feature}}', body: '{{user_name}} of {{organization_name}} asked for it.' },
   { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_CREATED, channel: IN_APP, locale: 'bn', subject: 'ফিচার অনুরোধ: {{feature}}', body: '{{organization_name}}-এর {{user_name}} এটি চেয়েছেন।' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_GRANTED, channel: IN_APP, locale: 'en', subject: '{{feature}} is on', body: 'Your request was approved: {{feature}} is now on for {{organization_name}}.' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_GRANTED, channel: IN_APP, locale: 'bn', subject: '{{feature}} চালু হয়েছে', body: 'আপনার অনুরোধ মঞ্জুর হয়েছে: {{organization_name}}-এর জন্য {{feature}} এখন চালু।' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_REJECTED, channel: IN_APP, locale: 'en', subject: 'Request for {{feature}} not approved', body: 'Your request for {{feature}} was not approved. {{reason}}' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_REJECTED, channel: IN_APP, locale: 'bn', subject: '{{feature}}-এর অনুরোধ মঞ্জুর হয়নি', body: 'আপনার {{feature}}-এর অনুরোধ মঞ্জুর হয়নি। {{reason}}' },
 
   // One class cancelled or restored by its teacher or an admin (ATT-19), to the section's students in-app
   {

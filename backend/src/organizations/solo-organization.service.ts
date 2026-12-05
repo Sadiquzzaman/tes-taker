@@ -58,6 +58,8 @@ export class SoloOrganizationService {
           name,
           kind: OrganizationKindEnum.SOLO,
           status: OrganizationStatusEnum.APPROVED,
+          // Optional features stay off until a platform admin switches them on (5 Dec 2026).
+          optional_features_off: true,
           ...(workspaceType === WorkspaceTypeEnum.IELTS
             ? { workspace_type: WorkspaceTypeEnum.IELTS, level_labels: LEVEL_LABEL_PRESETS[LevelLabelPresetEnum.COURSE_BATCH] }
             : {}),

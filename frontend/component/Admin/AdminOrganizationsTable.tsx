@@ -7,7 +7,7 @@ import { useToast } from "@/component/Toast/ToastContext";
 import {
   Button,
   Card,
-  ConfirmDialog,
+  Checkbox,
   EmptyState,
   Input,
   Modal,
@@ -22,6 +22,7 @@ import {
 import { useApiError } from "@/hooks/api/useApiError";
 import useFormat from "@/i18n/useFormat";
 import axiosReq from "@/lib/axios";
+import useFeatureNames from "@/component/Subscription/useFeatureNames";
 import AdminOrganizationPlanDrawer from "./AdminOrganizationPlanDrawer";
 import AdminSearchForm from "./AdminSearchForm";
 
@@ -33,8 +34,9 @@ const TONE = { pending: "warning", approved: "success", rejected: "danger", inac
 type KindFilter = "" | "SOLO";
 
 /**
- * Organisation registrations: approve them, or reject with an optional reason. Approved
- * organisations, and solo teachers' workspaces, open "Plan & features" (FND-07).
+ * Organisation registrations: approve them, or reject with an optional reason. Approving can switch
+ * on optional features at once; a new organisation has them all off until then (5 Dec 2026).
+ * Approved organisations, and solo teachers' workspaces, open "Plan & features" (FND-07).
  */
 const AdminOrganizationsTable = () => {
   const t = useTranslations("admin");
@@ -56,6 +58,20 @@ const AdminOrganizationsTable = () => {
   const [rejectReason, setRejectReason] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("");
   const [planFor, setPlanFor] = useState<AdminOrganizationItem | null>(null);
+  const { featureName } = useFeatureNames();
+  // Approving: the optional features that can be switched on with it, and the ones ticked.
+  const [optionalFeatures, setOptionalFeatures] = useState<string[]>([]);
+  const [chosenFeatures, setChosenFeatures] = useState<string[]>([]);
+
+  useEffect(() => {
+    setOptionalFeatures([]);
+    setChosenFeatures([]);
+    if (!approving) return;
+    axiosReq
+      .get<{ payload: AdminOrganizationEntitlements }>(`${baseUrl}/subscriptions/admin/organizations/${approving.id}/entitlements`)
+      .then((res) => setOptionalFeatures(res.data?.payload?.optional_features ?? []))
+      .catch(() => setOptionalFeatures([]));
+  }, [approving, baseUrl]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -87,6 +103,12 @@ const AdminOrganizationsTable = () => {
     setActing(true);
     try {
       await axiosReq.patch(`${baseUrl}/organizations/admin/${approving.id}/approve`, {});
+      for (const key of chosenFeatures) {
+        await axiosReq.put(`${baseUrl}/subscriptions/admin/organizations/${approving.id}/overrides/${encodeURIComponent(key)}`, {
+          value: true,
+          reason: "Switched on at approval",
+        });
+      }
       triggerToast({ title: t("organizations.approvedTitle"), description: t("organizations.approved"), type: "success" });
       setApproving(null);
       await loadData();
@@ -229,15 +251,41 @@ const AdminOrganizationsTable = () => {
       <Pagination page={currentPage} pageCount={totalPages} onPageChange={setCurrentPage} />
 
       <AdminOrganizationPlanDrawer organization={planFor} onClose={() => setPlanFor(null)} />
-      <ConfirmDialog
+      <Modal
         open={Boolean(approving)}
+        onClose={() => setApproving(null)}
         title={t("organizations.approveTitle", { name: approving?.name ?? "" })}
-        description={t("organizations.approveDetail")}
-        confirmLabel={t("common.approve")}
-        loading={acting}
-        onCancel={() => setApproving(null)}
-        onConfirm={() => void handleApprove()}
-      />
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setApproving(null)}>
+              {tUi("cancel")}
+            </Button>
+            <Button loading={acting} onClick={() => void handleApprove()}>
+              {t("common.approve")}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-body-sm text-ink-muted">{t("organizations.approveDetail")}</p>
+          {optionalFeatures.length > 0 ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="pb-1 text-body-sm font-medium text-ink">{t("organizations.approveFeatures")}</legend>
+              <p className="text-caption text-ink-muted">{t("organizations.approveFeaturesHint")}</p>
+              {optionalFeatures.map((key) => (
+                <Checkbox
+                  key={key}
+                  label={featureName(key)}
+                  checked={chosenFeatures.includes(key)}
+                  onChange={(event) =>
+                    setChosenFeatures((current) => (event.target.checked ? [...current, key] : current.filter((value) => value !== key)))
+                  }
+                />
+              ))}
+            </fieldset>
+          ) : null}
+        </div>
+      </Modal>
       <Modal
         open={Boolean(rejecting)}
         onClose={() => setRejecting(null)}

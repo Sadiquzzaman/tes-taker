@@ -9,13 +9,16 @@ import { Button, Card, ConfirmDialog, EmptyState, PageHeader, Select, Skeleton, 
 import { useApiError } from "@/hooks/api/useApiError";
 import useFormat from "@/i18n/useFormat";
 import axiosReq from "@/lib/axios";
+import RejectFeatureRequestDialog from "./RejectFeatureRequestDialog";
 
-const STATUSES: FeatureRequestStatus[] = ["OPEN", "HANDLED"];
+const STATUSES: FeatureRequestStatus[] = ["OPEN", "HANDLED", "REJECTED"];
+const TONE = { OPEN: "warning", HANDLED: "success", REJECTED: "danger" } as const;
 
 /**
  * "Request this feature" from the More features page (FND-08). "Switch on and close" gives the
  * organisation the feature (a platform-admin override); "Close only" grants nothing and is for
- * requests answered another way, so it asks first.
+ * requests answered another way, so it asks first. "Reject" turns it down with a reason the
+ * requester is told in-app (5 Dec 2026).
  */
 const AdminFeatureRequestsTable = () => {
   const t = useTranslations("admin");
@@ -29,6 +32,7 @@ const AdminFeatureRequestsTable = () => {
   const [statusFilter, setStatusFilter] = useState<FeatureRequestStatus | "">("OPEN");
   const [acting, setActing] = useState<string | null>(null);
   const [closing, setClosing] = useState<FeatureRequestItem | null>(null);
+  const [rejecting, setRejecting] = useState<FeatureRequestItem | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -117,7 +121,10 @@ const AdminFeatureRequestsTable = () => {
       key: "status",
       header: t("common.status"),
       cell: (row) => (
-        <StatusPill tone={row.status === "OPEN" ? "warning" : "success"}>{t(`featureRequests.statuses.${row.status}`)}</StatusPill>
+        <span className="flex flex-col items-start gap-1">
+          <StatusPill tone={TONE[row.status]}>{t(`featureRequests.statuses.${row.status}`)}</StatusPill>
+          {row.status === "REJECTED" && row.decision_note ? <span className="text-caption text-ink-muted">{row.decision_note}</span> : null}
+        </span>
       ),
     },
     {
@@ -129,6 +136,9 @@ const AdminFeatureRequestsTable = () => {
           <div className="flex flex-wrap justify-end gap-2">
             <Button size="sm" loading={acting === row.id && !closing} disabled={Boolean(acting)} onClick={() => void switchOn(row)}>
               {t("featureRequests.switchOn")}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={Boolean(acting)} onClick={() => setRejecting(row)}>
+              {t("featureRequests.reject")}
             </Button>
             <Button size="sm" variant="ghost" disabled={Boolean(acting)} onClick={() => setClosing(row)}>
               {t("featureRequests.closeOnly")}
@@ -178,6 +188,11 @@ const AdminFeatureRequestsTable = () => {
         loading={Boolean(closing) && acting === closing?.id}
         onCancel={() => setClosing(null)}
         onConfirm={() => closing && void closeOnly(closing)}
+      />
+      <RejectFeatureRequestDialog
+        request={rejecting ? { id: rejecting.id, ...names(rejecting) } : null}
+        onClose={() => setRejecting(null)}
+        onRejected={loadData}
       />
     </div>
   );

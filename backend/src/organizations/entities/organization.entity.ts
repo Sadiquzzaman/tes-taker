@@ -89,4 +89,12 @@ export class OrganizationEntity extends CustomBaseEntity {
   @ApiPropertyOptional()
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewed_at: Date | null;
+
+  /**
+   * New organisations (since 5 Dec 2026) start with every optional feature off until a platform
+   * admin switches it on (EntitlementsService). Not selected by default: reads keep working during
+   * the minutes between a deploy and its migration run (memory: boot code vs migrations).
+   */
+  @Column({ name: 'optional_features_off', type: 'boolean', default: false, select: false })
+  optional_features_off: boolean;
 }

@@ -13,7 +13,7 @@ import { AuditService } from 'src/audit/audit.service';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { resolveFrontendUrl } from 'src/common/utils/frontend-url.util';
-import { NOTIFICATION_EVENTS } from 'src/notifications/notification.constants';
+import { NOTIFICATION_EVENTS, NotificationEvent } from 'src/notifications/notification.constants';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import {
   SubscriptionPlanEntity,
@@ -48,6 +48,7 @@ import {
   mergeLimits,
   PlanFeatures,
   PlanLimits,
+  OPTIONAL_FEATURE_KEYS,
 } from './constants/feature-catalog';
 import {
   AssignPlanDto,
@@ -57,6 +58,7 @@ import {
   ReorderPlansDto,
   CreateFeatureRequestDto,
   GrantFeatureRequestDto,
+  RejectFeatureRequestDto,
   SetFeatureOverrideDto,
   SubscribeByPlanIdDto,
   SubscriptionOverridesDto,
@@ -722,14 +724,31 @@ export class SubscriptionService implements OnModuleInit {
   async getAdminOrganizationEntitlements(organizationId: string) {
     const organization = await this.organizationRepo.findOne({ where: { id: organizationId } });
     if (!organization) throw new NotFoundException('Organization not found');
-    const [entitlements, overrides] = await Promise.all([
+    const [entitlements, overrides, optionalFeaturesOff, pending] = await Promise.all([
       this.entitlementsService.getEntitlements(organizationId),
       this.overrideRepo.find({ where: { organization_id: organizationId }, order: { key: 'ASC' } }),
+      this.entitlementsService.optionalFeaturesOff(organizationId),
+      this.featureRequestRepo.find({
+        where: { organization_id: organizationId, status: FeatureRequestStatusEnum.OPEN },
+        relations: ['user'],
+        order: { created_at: 'ASC' },
+      }),
     ]);
     return {
       organization: { id: organization.id, name: organization.name, kind: organization.kind, status: organization.status },
       entitlements,
       overrides,
+      // The features this organisation can have switched on one by one (5 Dec 2026); when
+      // optional_features_off, each is off until switched on, whatever the plan includes.
+      optional_features: OPTIONAL_FEATURE_KEYS,
+      optional_features_off: optionalFeaturesOff,
+      pending_requests: pending.map(({ user, ...request }) => ({
+        id: request.id,
+        feature_key: request.feature_key,
+        note: request.note,
+        created_at: request.created_at,
+        user: user ? { id: user.id, full_name: user.full_name } : null,
+      })),
     };
   }
 
@@ -1043,7 +1062,54 @@ export class SubscriptionService implements OnModuleInit {
       { value: true, expires_at: dto.expires_at, reason: dto.reason || 'Feature request' },
       jwtPayload,
     );
-    return this.markFeatureRequestHandled(id, jwtPayload);
+    const saved = await this.markFeatureRequestHandled(id, jwtPayload);
+    await this.tellRequester(saved, NOTIFICATION_EVENTS.FEATURE_REQUEST_GRANTED, jwtPayload);
+    return saved;
+  }
+
+  /** Turns an open request down; the requester is told in-app, with the reason (5 Dec 2026). */
+  async rejectFeatureRequest(id: string, dto: RejectFeatureRequestDto, jwtPayload: JwtPayloadInterface): Promise<FeatureRequestEntity> {
+    const request = await this.featureRequestRepo.findOne({ where: { id } });
+    if (!request) throw new NotFoundException('Request not found');
+    if (request.status !== FeatureRequestStatusEnum.OPEN) throw new BadRequestException('This request is already closed');
+    request.status = FeatureRequestStatusEnum.REJECTED;
+    request.decision_note = dto.reason?.trim() || null;
+    request.handled_at = new Date();
+    request.handled_by = jwtPayload.id;
+    request.updated_by = jwtPayload.id;
+    request.updated_user_name = jwtPayload.full_name;
+    request.updated_at = new Date();
+    const saved = await this.featureRequestRepo.save(request);
+    this.audit.record({
+      action: AUDIT_ACTIONS.FEATURE_REQUEST_REJECTED,
+      organizationId: saved.organization_id,
+      actorId: jwtPayload.id,
+      entityType: 'feature_request',
+      entityId: saved.id,
+      after: { feature_key: saved.feature_key, status: saved.status },
+      reason: saved.decision_note ?? undefined,
+    });
+    await this.tellRequester(saved, NOTIFICATION_EVENTS.FEATURE_REQUEST_REJECTED, jwtPayload);
+    return saved;
+  }
+
+  /** In-app to the person who asked: the feature is on, or the request was turned down. */
+  private async tellRequester(request: FeatureRequestEntity, eventType: NotificationEvent, jwtPayload: JwtPayloadInterface): Promise<void> {
+    const organization = await this.organizationRepo.findOne({ where: { id: request.organization_id }, select: ['id', 'name'] });
+    await this.notifications.notifyUsers({
+      eventType,
+      // A platform notice: not in the organisation's message log.
+      organizationId: null,
+      userIds: [request.user_id],
+      variables: {
+        feature: FEATURE_CATALOG.find((f) => f.key === request.feature_key)?.label ?? request.feature_key,
+        organization_name: organization?.name ?? '',
+        reason: request.decision_note ?? '',
+        path: '/features',
+      },
+      dedupeKey: `${eventType}:${request.id}`,
+      createdBy: jwtPayload.id,
+    });
   }
 
   async markFeatureRequestHandled(id: string, jwtPayload: JwtPayloadInterface): Promise<FeatureRequestEntity> {
@@ -1051,6 +1117,7 @@ export class SubscriptionService implements OnModuleInit {
     if (!request) throw new NotFoundException('Request not found');
     request.status = FeatureRequestStatusEnum.HANDLED;
     request.handled_at = new Date();
+    request.handled_by = jwtPayload.id;
     request.updated_by = jwtPayload.id;
     request.updated_user_name = jwtPayload.full_name;
     request.updated_at = new Date();
