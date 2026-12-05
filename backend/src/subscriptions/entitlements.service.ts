@@ -10,6 +10,7 @@ import {
   LimitKey,
   mergeFeatures,
   mergeLimits,
+  OPTIONAL_FEATURE_KEYS,
   PlanFeatures,
   PlanLimits,
 } from './constants/feature-catalog';
@@ -148,10 +149,17 @@ export class EntitlementsService {
       }
     }
 
+    const features = mergeFeatures(plan.features ?? {}, featureOverrides);
+    // Organisations created since 5 Dec 2026: an optional feature is on only when a platform admin
+    // switched it on (an override), whatever the plan includes.
+    if (await this.optionalFeaturesOff(organizationId)) {
+      for (const key of OPTIONAL_FEATURE_KEYS) features[key] = featureOverrides[key] ?? false;
+    }
+
     const payload: EntitlementsPayload = {
       organization_id: organizationId,
       plan: { id: plan.id, name: plan.name, slug: plan.slug },
-      features: mergeFeatures(plan.features ?? {}, featureOverrides),
+      features,
       limits: mergeLimits(plan.limits ?? {}, limitOverrides),
       usage: await this.getUsageCounts(organizationId),
       subscription: subscription
@@ -238,6 +246,19 @@ export class EntitlementsService {
     } catch (error) {
       this.logger.warn(`Could not clear entitlements cache: ${(error as Error).message}`);
     }
+  }
+
+  /**
+   * Whether the organisation starts with optional features off. Read through to_jsonb so that, in
+   * the minutes between a deploy and its migration run, a missing column reads as "no" instead of
+   * failing every feature check (memory: boot code vs migrations).
+   */
+  async optionalFeaturesOff(organizationId: string): Promise<boolean> {
+    const [row] = await this.subscriptionRepo.manager.query(
+      `SELECT to_jsonb(o) ->> 'optional_features_off' AS off FROM organizations o WHERE o.id = $1`,
+      [organizationId],
+    );
+    return row?.off === 'true';
   }
 
   private async activeOverrides(organizationId: string): Promise<FeatureOverrideEntity[]> {

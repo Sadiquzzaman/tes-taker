@@ -111,11 +111,18 @@ const printSheet = () => document.getElementById("attendance-print") as HTMLElem
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The fixtures' "today": 15 Nov 2026, 10:00 in Dhaka. The monthly register opens on the current
+  // month, so without this the print test failed from 1 Dec 2026.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-15T04:00:00Z"));
   downloads.length = 0;
   workspace.mockReturnValue(owner);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("attendance reports page (ATT-13)", () => {
   it("shows the daily summary per section: students grouped by their day, with counts and names, most urgent first", async () => {

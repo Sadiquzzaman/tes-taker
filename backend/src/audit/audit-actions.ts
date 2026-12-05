@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   SUBSCRIPTION_OVERRIDE_REMOVE: 'subscription.override_remove',
   PAYMENT_CONFIRM: 'payment.confirm',
   FEATURE_REQUEST_HANDLED: 'feature_request.handled',
+  FEATURE_REQUEST_REJECTED: 'feature_request.rejected',
 
   // Accounts (platform admin)
   ORGANIZATION_APPROVE: 'organization.approve',
@@ -26,6 +27,8 @@ export const AUDIT_ACTIONS = {
   USER_ROLE_CHANGE: 'user.role_change',
   /** Devices signed out: "all other devices", or after a password change or reset (PM-01). */
   USER_SIGN_OUT_DEVICES: 'user.sign_out_devices',
+  /** The person deleted their own account (mobile-api #358): deactivated and anonymised. */
+  USER_ACCOUNT_DELETED: 'user.account_deleted',
   TEACHER_STATUS_CHANGE: 'teacher.status_change',
 
   // Organisation members (owner and admins)
@@ -111,6 +114,15 @@ export const AUDIT_ACTIONS = {
   ATTENDANCE_AUTO_ABSENT: 'attendance.auto_absent',
   // A paper register imported for a section and month (its teachers, owners, admins; ATT-17)
   ATTENDANCE_IMPORT: 'attendance.import',
+  /** A teacher's roll call for one class (5 Dec 2026), with the counts. */
+  ATTENDANCE_ROLL_CALL: 'attendance.roll_call',
+  /** Fee collection (5 Dec 2026). */
+  FEES_PLAN_SAVE: 'fees.plan_save',
+  FEES_ADJUSTMENT_SAVE: 'fees.adjustment_save',
+  FEES_ADJUSTMENT_REMOVE: 'fees.adjustment_remove',
+  FEES_PAYMENT_RECORD: 'fees.payment_record',
+  FEES_PAYMENT_VOID: 'fees.payment_void',
+  FEES_REMINDERS_SEND: 'fees.reminders_send',
   // Leave requests (students, teachers and approvers; ATT-09, ATT-11)
   LEAVE_APPLY: 'leave.apply',
   LEAVE_APPROVE: 'leave.approve',

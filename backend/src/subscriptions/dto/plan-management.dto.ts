@@ -228,6 +228,15 @@ export class GrantFeatureRequestDto {
   reason?: string;
 }
 
+/** Turn a feature request down; the reason is shown to the requester (5 Dec 2026). */
+export class RejectFeatureRequestDto {
+  @ApiPropertyOptional({ description: 'Why; shown to the person who asked' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 /** "Request this feature" from the More features page (FND-08). */
 export class CreateFeatureRequestDto {
   @ApiProperty({ description: 'Feature key from the catalog' })

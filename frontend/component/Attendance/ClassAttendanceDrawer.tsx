@@ -8,6 +8,7 @@ import useFormat from "@/i18n/useFormat";
 import axiosReq from "@/lib/axios";
 import { StatusMark } from "./AttendanceCalendar";
 import ClassChangeSection from "./ClassChangeSection";
+import RollCallPanel from "./RollCallPanel";
 
 const CORRECTABLE: AttendanceStatus[] = ["PRESENT", "LATE", "ABSENT"];
 
@@ -42,6 +43,8 @@ interface Props {
   onCancelledOrRestored: (detail: ClassSessionDetail, cancelled: boolean) => void;
   /** After the class's times or teacher were changed for the day (P5-04). */
   onChanged: (detail: ClassSessionDetail) => void;
+  /** After a roll call was saved (5 Dec 2026), with the class as it is now. */
+  onRollCall?: (detail: ClassSessionDetail) => void;
   onError: (error: AxiosError<ApiError>) => void;
 }
 
@@ -50,9 +53,10 @@ interface Props {
  * letter), check-in time, minutes late, distance and any flag, and the corrections made so far; a
  * correction takes the new status and a reason (the API says which rows can be corrected). The
  * class can be cancelled for the day with a note for the students, and restored (ATT-19), or given
- * other times or a substitute teacher for the day (P5-04).
+ * other times or a substitute teacher for the day (P5-04). A roll-call class (5 Dec 2026) shows the
+ * roll call first.
  */
-const ClassAttendanceDrawer = ({ baseUrl, target, timeZone, onClose, onCorrected, onCancelledOrRestored, onChanged, onError }: Props) => {
+const ClassAttendanceDrawer = ({ baseUrl, target, timeZone, onClose, onCorrected, onCancelledOrRestored, onChanged, onRollCall, onError }: Props) => {
   const t = useTranslations("classAttendance");
   const tMine = useTranslations("myAttendance");
   const format = useFormat();
@@ -321,6 +325,15 @@ const ClassAttendanceDrawer = ({ baseUrl, target, timeZone, onClose, onCorrected
             onChanged={(next) => {
               setDetail(next);
               onChanged(next);
+            }}
+            onError={onError}
+          />
+          <RollCallPanel
+            baseUrl={baseUrl}
+            detail={detail}
+            onSaved={(next) => {
+              setDetail(next);
+              onRollCall?.(next);
             }}
             onError={onError}
           />

@@ -35,6 +35,8 @@ const SUMMARY: ClassSessionSummary = {
   cancelled: null,
   change: null,
   can_correct: false,
+  can_take_roll_call: false,
+  roll_call_taken: false,
   can_cancel: true,
   can_restore: false,
   can_change: true,

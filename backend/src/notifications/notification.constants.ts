@@ -35,10 +35,17 @@ export type NotificationLocale = (typeof NOTIFICATION_LOCALES)[number];
 export const NOTIFICATION_EVENTS = {
   AUTH_OTP: 'auth.otp',
   AUTH_PASSWORD_RESET: 'auth.password_reset',
+  /** The code that confirms deleting one's account (mobile-api #358). */
+  AUTH_ACCOUNT_DELETION: 'auth.account_deletion',
   CLASS_INVITATION: 'class.invitation',
   ORGANIZATION_INVITATION: 'organization.invitation',
   EXAM_SCHEDULED: 'exam.scheduled',
   FEATURE_REQUEST_CREATED: 'feature_request.created',
+  /** A platform admin switched a requested feature on, or turned the request down (5 Dec 2026): in-app to the requester. */
+  FEATURE_REQUEST_GRANTED: 'feature_request.granted',
+  FEATURE_REQUEST_REJECTED: 'feature_request.rejected',
+  /** A fee reminder to a student's guardians (5 Dec 2026): SMS on the organisation's credits, sent when staff press the button. */
+  FEES_REMINDER: 'fees.reminder',
   SMS_LOW_CREDIT: 'sms.low_credit',
   ATTENDANCE_CLASS_CANCELLED: 'attendance.class_cancelled',
   ATTENDANCE_CLASS_RESTORED: 'attendance.class_restored',
@@ -84,6 +91,7 @@ export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[keyof typeof NOTIFI
 export const SENSITIVE_EVENTS: ReadonlySet<string> = new Set([
   NOTIFICATION_EVENTS.AUTH_OTP,
   NOTIFICATION_EVENTS.AUTH_PASSWORD_RESET,
+  NOTIFICATION_EVENTS.AUTH_ACCOUNT_DELETION,
 ]);
 
 /** Provider attempts before a row is FAILED, and the wait before each retry (design §7). */

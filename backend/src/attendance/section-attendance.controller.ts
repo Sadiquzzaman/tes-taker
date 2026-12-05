@@ -8,7 +8,7 @@ import { FeatureKey } from 'src/subscriptions/constants/feature-catalog';
 import { RequiresFeature } from 'src/subscriptions/decorators/requires-feature.decorator';
 import { FeatureGuard } from 'src/subscriptions/guards/feature.guard';
 import { requireWorkspace } from './attendance-access';
-import { CancelClassDto, ChangeClassDto, CorrectRecordDto, SessionsQueryDto } from './dto/correction.dto';
+import { CancelClassDto, ChangeClassDto, CorrectRecordDto, RollCallDto, SessionsQueryDto } from './dto/correction.dto';
 import { SectionAttendanceService } from './section-attendance.service';
 
 /**
@@ -52,6 +52,21 @@ export class SectionAttendanceController {
     @UserPayload() user: JwtPayloadInterface,
   ) {
     return { message: 'Attendance corrected', payload: await this.attendance.correct(requireWorkspace(), user.id, slotId, date, personId, dto) };
+  }
+
+  @Post(':slotId/:date/roll-call')
+  @ApiOperation({
+    summary: 'Call the roll in a roll-call class (5 Dec 2026)',
+    description:
+      'Every student of the class with PRESENT or ABSENT (students on approved leave are left out and saved as Leave). Teachers: from check-in opening until the end of that day; owners, admins and assistants also past days. Taken again, changed marks leave a trail. Returns the class.',
+  })
+  async rollCall(
+    @Param('slotId', ParseUUIDPipe) slotId: string,
+    @Param('date') date: string,
+    @Body() dto: RollCallDto,
+    @UserPayload() user: JwtPayloadInterface,
+  ) {
+    return { message: 'Roll call saved', payload: await this.attendance.rollCall(requireWorkspace(), user.id, slotId, date, dto) };
   }
 
   @Post(':slotId/:date/cancel')

@@ -37,6 +37,7 @@ Table organizations {
   rejected_reason text
   reviewed_by uuid
   reviewed_at timestamptz
+  optional_features_off boolean [not null, default: false, note: 'BUILT 5 Dec 2026 (migration OptionalFeatures): true for organisations created since; their optional features (attendance, homework, calendar, performance, chat, resources, integrity) are off unless a platform admin switches them on']
   Note: 'CHANGED'
 }
 
@@ -143,7 +144,7 @@ Table feature_overrides {
   Note: 'P2-02 — replaces teacher_subscriptions.overrides; expired rows are ignored'
 }
 
-Enum feature_request_status { OPEN HANDLED }
+Enum feature_request_status { OPEN HANDLED REJECTED }
 
 Table feature_requests {
   id uuid [pk]
@@ -153,6 +154,8 @@ Table feature_requests {
   note text
   status feature_request_status [not null, default: 'OPEN']
   handled_at timestamptz
+  handled_by uuid [note: 'BUILT 5 Dec 2026: who granted, closed or rejected it']
+  decision_note varchar(500) [note: 'the reason given when rejecting; shown to the requester in-app']
   Indexes {
     (status, created_at)
   }
@@ -200,6 +203,9 @@ Table users {
   student_public_id varchar
   teacher_public_id varchar
   token_version int [default: 0, note: 'NEW — bump to log out everywhere']
+  deleted_at timestamptz [note: 'BUILT mobile-api #358 (migration AccountDeletion): the person deleted their account; the row stays, is_active 0, name "Deleted user", email null, phone a del-… placeholder']
+  deleted_by uuid [note: 'who deleted it (the person themself today)']
+  deletion_reason varchar(500) [note: 'optional, from the person']
   Note: 'CHANGED — refresh_token column moves to refresh_tokens; personal_teacher_enabled dropped (SOLO org)'
 }
 
@@ -559,7 +565,7 @@ Table daily_attendance {
 }
 
 Enum section_class_type { IN_PERSON ONLINE }
-Enum section_attendance_mode { SELF_CHECKIN PAPER_REGISTER }
+Enum section_attendance_mode { SELF_CHECKIN PAPER_REGISTER ROLL_CALL }
 
 Table section_attendance_settings {
   id uuid [pk, note: 'base-entity id; section_id is unique']
@@ -574,7 +580,7 @@ Table section_attendance_settings {
 Enum class_session_status { SCHEDULED CLOSED CANCELLED }
 Enum attendance_status { PRESENT LATE ABSENT LEAVE }
 Enum attendance_person_type { STUDENT TEACHER }
-Enum attendance_record_source { SELF AUTO_ABSENT IMPORT CORRECTION }
+Enum attendance_record_source { SELF AUTO_ABSENT IMPORT CORRECTION ROLL_CALL }
 
 Table class_attendance {
   id uuid [pk]
@@ -613,7 +619,7 @@ Table class_attendance_records {
   status attendance_status [not null]
   checked_in_at timestamptz [note: 'server time of a self check-in']
   late_minutes smallint [note: 'minutes after the start (Late only); CHECK >= 0']
-  source attendance_record_source [not null, note: 'IMPORT = paper register (P3-05); a changed mark adds an attendance_corrections row']
+  source attendance_record_source [not null, note: 'IMPORT = paper register (P3-05); ROLL_CALL = teacher roll call (ATT-21, 5 Dec 2026); a changed mark adds an attendance_corrections row']
   geo_lat numeric(9,6) [note: 'in-person self check-in only; never returned by the API; used for the impossible-jump flag']
   geo_lng numeric(9,6)
   distance_m int [note: 'metres from the branch pin']
@@ -2089,4 +2095,77 @@ Table exam_attempt_reviews {
     (exam_id, student_id, decided_at)
   }
   Note: 'NEW, BUILT P8-04 (PRO-05; exams module, migration ExamAttemptReviews); append-only history of decisions'
+}
+
+Table fee_plans {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, unique, ref: > sections.id]
+  monthly_amount numeric(12,2) [not null, note: 'CHECK >= 0']
+  due_day smallint [not null, default: 10, note: 'CHECK 1–28']
+  start_month char(7) [not null, note: 'YYYY-MM; no dues before it']
+  created_by uuid
+  created_at timestamptz
+  updated_by uuid
+  updated_at timestamptz
+  Note: 'BUILT 5 Dec 2026 (Epic 12, fees module, migration Fees)'
+}
+
+Table fee_adjustments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, ref: > sections.id]
+  student_id uuid [not null, ref: > users.id]
+  kind varchar(20) [not null, note: 'DISCOUNT_AMOUNT | DISCOUNT_PERCENT | WAIVER (CHECK, value rules)']
+  value numeric(12,2) [note: 'Taka, or percent 1–100; null for WAIVER']
+  reason varchar(300)
+  created_by uuid
+  created_at timestamptz
+  removed_at timestamptz
+  removed_by uuid
+  Indexes {
+    (section_id, student_id) [unique, note: 'UQ_fee_adjustments_active WHERE removed_at IS NULL']
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); removed softly'
+}
+
+Table fee_dues {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, ref: > sections.id]
+  student_id uuid [not null, ref: > users.id]
+  month char(7) [not null, note: 'YYYY-MM']
+  amount numeric(12,2) [not null]
+  discount numeric(12,2) [not null, default: 0]
+  waived boolean [not null, default: false]
+  paid numeric(12,2) [not null, default: 0, note: 'sum of payments not voided']
+  due_date date [not null]
+  last_paid_on date
+  created_at timestamptz
+  updated_at timestamptz
+  Indexes {
+    (section_id, student_id, month) [unique]
+    (organization_id, month)
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); made when a month is first opened or paid into'
+}
+
+Table fee_payments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  due_id uuid [not null, ref: > fee_dues.id]
+  amount numeric(12,2) [not null, note: 'CHECK > 0']
+  method varchar(10) [not null, note: 'CASH | BKASH | NAGAD | ROCKET | BANK | OTHER (a label; no money moves through Instructor)']
+  paid_on date [not null]
+  reference varchar(100)
+  note varchar(300)
+  recorded_by uuid [not null]
+  created_at timestamptz
+  voided_at timestamptz
+  voided_by uuid
+  void_reason varchar(300)
+  Indexes {
+    due_id
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); voided with a reason, never deleted'
 }

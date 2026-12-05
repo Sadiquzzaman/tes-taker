@@ -44,6 +44,38 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
       '<p class="code">{{otp}}</p><p class="muted">আপনি এটি না চাইলে এই ইমেইলটি উপেক্ষা করুন।</p>',
   },
 
+  // Account deletion code (mobile-api #358)
+  {
+    event_type: NOTIFICATION_EVENTS.AUTH_ACCOUNT_DELETION,
+    channel: SMS,
+    locale: 'en',
+    subject: null,
+    body: 'Your Instructor code to delete your account is {{otp}}. Valid for 5 minutes. If you did not ask for this, ignore it.',
+  },
+  {
+    event_type: NOTIFICATION_EVENTS.AUTH_ACCOUNT_DELETION,
+    channel: SMS,
+    locale: 'bn',
+    subject: null,
+    body: 'আপনার Instructor অ্যাকাউন্ট মুছে ফেলার কোড {{otp}}। ৫ মিনিট পর্যন্ত বৈধ। আপনি না চাইলে এটি উপেক্ষা করুন।',
+  },
+
+  // Fee reminder to guardians (5 Dec 2026)
+  {
+    event_type: NOTIFICATION_EVENTS.FEES_REMINDER,
+    channel: SMS,
+    locale: 'en',
+    subject: null,
+    body: '{{student_name}} ({{class_name}}): ৳{{amount}} fee for {{month}} is unpaid. Please pay soon. {{organization_name}}',
+  },
+  {
+    event_type: NOTIFICATION_EVENTS.FEES_REMINDER,
+    channel: SMS,
+    locale: 'bn',
+    subject: null,
+    body: '{{student_name}} ({{class_name}}): {{month}} মাসের ৳{{amount}} বেতন বাকি। অনুগ্রহ করে শিগগির পরিশোধ করুন। {{organization_name}}',
+  },
+
   // Class invitation
   {
     event_type: NOTIFICATION_EVENTS.CLASS_INVITATION,
@@ -167,6 +199,10 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
   { event_type: NOTIFICATION_EVENTS.SMS_LOW_CREDIT, channel: IN_APP, locale: 'bn', subject: 'SMS ক্রেডিট কমে আসছে', body: 'এই মাসে {{organization_name}}-এর {{credits_left}}টি SMS ক্রেডিট বাকি।' },
   { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_CREATED, channel: IN_APP, locale: 'en', subject: 'Feature request: {{feature}}', body: '{{user_name}} of {{organization_name}} asked for it.' },
   { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_CREATED, channel: IN_APP, locale: 'bn', subject: 'ফিচার অনুরোধ: {{feature}}', body: '{{organization_name}}-এর {{user_name}} এটি চেয়েছেন।' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_GRANTED, channel: IN_APP, locale: 'en', subject: '{{feature}} is on', body: 'Your request was approved: {{feature}} is now on for {{organization_name}}.' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_GRANTED, channel: IN_APP, locale: 'bn', subject: '{{feature}} চালু হয়েছে', body: 'আপনার অনুরোধ মঞ্জুর হয়েছে: {{organization_name}}-এর জন্য {{feature}} এখন চালু।' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_REJECTED, channel: IN_APP, locale: 'en', subject: 'Request for {{feature}} not approved', body: 'Your request for {{feature}} was not approved. {{reason}}' },
+  { event_type: NOTIFICATION_EVENTS.FEATURE_REQUEST_REJECTED, channel: IN_APP, locale: 'bn', subject: '{{feature}}-এর অনুরোধ মঞ্জুর হয়নি', body: 'আপনার {{feature}}-এর অনুরোধ মঞ্জুর হয়নি। {{reason}}' },
 
   // One class cancelled or restored by its teacher or an admin (ATT-19), to the section's students in-app
   {

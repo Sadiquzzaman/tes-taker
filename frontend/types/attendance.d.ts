@@ -30,7 +30,8 @@ interface Branch {
 }
 
 type SectionClassType = "IN_PERSON" | "ONLINE";
-type SectionAttendanceMode = "SELF_CHECKIN" | "PAPER_REGISTER";
+/** ROLL_CALL: the teacher calls the roll in class (5 Dec 2026). */
+type SectionAttendanceMode = "SELF_CHECKIN" | "PAPER_REGISTER" | "ROLL_CALL";
 
 /** A weekly slot of a section (ATT-16): ISO day, "HH:MM" times, an optional teacher. */
 interface ScheduleSlot {
@@ -125,7 +126,7 @@ interface AttendanceRecord {
   status: AttendanceStatus;
   checked_in_at: string | null;
   late_minutes: number | null;
-  source: "SELF" | "AUTO_ABSENT" | "IMPORT" | "CORRECTION";
+  source: "SELF" | "AUTO_ABSENT" | "IMPORT" | "CORRECTION" | "ROLL_CALL";
   distance_m: number | null;
   accuracy_m: number | null;
   flag: "EDGE_ACCURACY" | "IMPOSSIBLE_JUMP" | null;
@@ -149,7 +150,7 @@ interface MyClass {
   ends_at: string;
   state: "UPCOMING" | "OPEN" | "CLOSED";
   needs_location: boolean;
-  blocked: "CLOSED_DAY" | "CANCELLED" | "PAPER_REGISTER" | "NO_PIN" | null;
+  blocked: "CLOSED_DAY" | "CANCELLED" | "PAPER_REGISTER" | "ROLL_CALL" | "NO_PIN" | null;
   can_check_in: boolean;
   record: AttendanceRecord | null;
 }
@@ -232,6 +233,10 @@ interface ClassSessionSummary {
   /** Set when the time or teacher was changed for that day (P5-04); `teacher` is then who teaches it. */
   change: ClassChange | null;
   can_correct: boolean;
+  /** Roll-call classes: the roll can be taken or changed now (teachers that day; staff past days too). */
+  can_take_roll_call: boolean;
+  /** The roll has been taken. */
+  roll_call_taken: boolean;
   can_cancel: boolean;
   can_restore: boolean;
   /** Times or teacher can be changed for that day: before check-in opens, nobody checked in (P5-04). */

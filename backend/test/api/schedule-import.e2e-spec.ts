@@ -142,7 +142,7 @@ describe('schedule CSV import API', () => {
       { class: 'Class 6', section: 'B', days: 'Funday', start: '4', end: '25:00' },
       { class: 'Class 6', section: 'B', days: 'Sun', start: '17:00', end: '16:00' },
       { class: 'Class 6', section: 'A', days: 'Sat;Mon', start: '16:30', end: '17:30' },
-      { class: 'Class 7', section: 'A', days: 'Sun', start: '09:00', end: '10:00', class_type: 'hybrid', mode: 'roll call', grace: '90', branch: 'Mars' },
+      { class: 'Class 7', section: 'A', days: 'Sun', start: '09:00', end: '10:00', class_type: 'hybrid', mode: 'fingerprint', grace: '90', branch: 'Mars' },
       { class: 'Class 7', section: 'A', days: 'Mon', start: '09:00', end: '10:00', grace: '5' },
       { class: 'Class 7', section: 'A', days: 'Tue', start: '09:00', end: '10:00', grace: '10' },
     ];

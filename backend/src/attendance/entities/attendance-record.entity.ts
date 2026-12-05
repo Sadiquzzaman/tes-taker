@@ -27,6 +27,8 @@ export enum AttendanceRecordSourceEnum {
   AUTO_ABSENT = 'AUTO_ABSENT',
   IMPORT = 'IMPORT',
   CORRECTION = 'CORRECTION',
+  /** Marked by the teacher's roll call (5 Dec 2026). */
+  ROLL_CALL = 'ROLL_CALL',
 }
 
 /** Why a saved check-in looks odd (ATT-04): shown to teachers and admins, never blocks the check-in. */

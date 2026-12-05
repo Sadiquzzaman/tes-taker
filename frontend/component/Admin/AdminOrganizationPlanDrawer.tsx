@@ -4,7 +4,9 @@ import { AxiosError } from "axios";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AuditRecentChanges from "@/component/Audit/AuditRecentChanges";
+import AdminOptionalFeatures from "./AdminOptionalFeatures";
 import AdminSmsCredits from "./AdminSmsCredits";
+import RejectFeatureRequestDialog from "./RejectFeatureRequestDialog";
 import useFeatureNames from "@/component/Subscription/useFeatureNames";
 import { useToast } from "@/component/Toast/ToastContext";
 import { Badge, Button, DatePicker, Drawer, ErrorState, Input, Select, Skeleton } from "@/design/ui";
@@ -22,7 +24,7 @@ export const expiryFromDate = (date: string) => (date ? new Date(`${date}T23:59:
 /**
  * A platform admin's view of one organisation's plan (FND-07): assign a plan, switch each feature
  * on or off and set each limit, optionally until a date. Overrides win over the plan until they
- * expire or are reset.
+ * expire or are reset. Its optional features, and the ones it asked for, come first (5 Dec 2026).
  */
 const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: AdminOrganizationItem | null; onClose: () => void }) => {
   const t = useTranslations("admin.organizationPlan");
@@ -43,6 +45,7 @@ const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: 
   const [reason, setReason] = useState("");
   const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
   const [changesVersion, setChangesVersion] = useState(0);
+  const [rejecting, setRejecting] = useState<{ id: string; organization: string; feature: string } | null>(null);
   const organizationId = organization?.id;
 
   const loadEntitlements = useCallback(async () => {
@@ -115,6 +118,9 @@ const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: 
       }),
     );
 
+  const approveRequest = (requestId: string) =>
+    run(`request:${requestId}`, () => axiosReq.patch(`${baseUrl}/subscriptions/admin/feature-requests/${requestId}/grant`, {}));
+
   const onOff = (value: boolean | undefined) => (value ? t("on") : t("off"));
   const untilText = (override?: FeatureOverrideItem) =>
     override?.expires_at ? t("until", { date: format.date(override.expires_at) }) : override ? t("noExpiry") : null;
@@ -132,6 +138,17 @@ const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: 
             <Input label={t("reason")} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
           </div>
         </section>
+
+        <AdminOptionalFeatures
+          data={data}
+          saving={saving}
+          featureName={(key) => featureName(key, catalog.features.find((feature) => feature.key === key)?.label)}
+          onSwitch={(key, on) => void setOverride(key, on)}
+          onApprove={(request) => void approveRequest(request.id)}
+          onReject={(request) =>
+            setRejecting({ id: request.id, organization: data.organization.name, feature: featureName(request.feature_key) })
+          }
+        />
 
         <section className="flex flex-col gap-3" aria-labelledby="org-plan-heading">
           <h3 id="org-plan-heading" className="text-title-sm font-semibold text-ink">
@@ -169,7 +186,9 @@ const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: 
               {features.map((feature) => {
                 const override = overrideByKey.get(feature.key);
                 const name = featureName(feature.key, feature.label);
-                const planValue = Boolean(currentPlan?.features?.[feature.key]);
+                // A new organisation's optional features are off unless switched on, whatever the plan says.
+                const offByDefault = Boolean(data.optional_features_off && data.optional_features?.includes(feature.key));
+                const planValue = offByDefault ? false : Boolean(currentPlan?.features?.[feature.key]);
                 const choice = override ? (override.value ? "on" : "off") : "plan";
                 return (
                   <li key={feature.key} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
@@ -278,6 +297,14 @@ const AdminOrganizationPlanDrawer = ({ organization, onClose }: { organization: 
       description={organization?.kind === "SOLO" ? <Badge>{t("solo")}</Badge> : undefined}
     >
       {body()}
+      <RejectFeatureRequestDialog
+        request={rejecting}
+        onClose={() => setRejecting(null)}
+        onRejected={async () => {
+          await loadEntitlements();
+          setChangesVersion((version) => version + 1);
+        }}
+      />
     </Drawer>
   );
 };

@@ -43,6 +43,12 @@ describe('homework API', () => {
 
   const call = <T>(method: string, path: string, token: string, body?: unknown) => t.api.request<Body<T>>(method, path, { token, body });
   const setNow = (iso: string | Date) => jest.spyOn(clock, 'now').mockReturnValue(new Date(iso));
+  /**
+   * 03:00 UTC on a day about a year after the real clock. The steps below move a mocked clock; other
+   * homework in this file is due a few days after the real time, so fixed dates broke the sweep
+   * counts once the real calendar reached them (Dec 2026).
+   */
+  const later = (days = 0) => new Date(`${new Date(Date.now() + (365 + days) * 24 * HOUR).toISOString().slice(0, 10)}T03:00:00Z`);
   const outboxFor = (eventType: string, userIds: string[]) =>
     t.dataSource
       .getRepository(NotificationOutboxEntity)
@@ -216,7 +222,7 @@ describe('homework API', () => {
 
   it('publishes a scheduled homework when its time comes, once, and reminds students a day before it is due', async () => {
     const s = await school();
-    const start = new Date('2026-12-01T03:00:00Z');
+    const start = later();
     setNow(start);
     const due = new Date(start.getTime() + 2 * 24 * HOUR);
     const id = (await call<Homework>('POST', '/homework', s.rinaToken, draft([s.mathOffering], { due_at: due.toISOString() }))).body.payload.id;
@@ -379,7 +385,7 @@ describe('homework API', () => {
 
     it('marks late work with how late it is, or refuses it when the organisation does not accept late work', async () => {
       const s = await school();
-      const start = new Date('2026-12-01T03:00:00Z');
+      const start = later();
       setNow(start);
       const id = await published(s, { due_at: new Date(start.getTime() + HOUR).toISOString() });
       const file = await upload(s.organization.id, s.picked.id);
@@ -420,7 +426,7 @@ describe('homework API', () => {
 
     it('reminds only the students who have not handed it in', async () => {
       const s = await school();
-      const start = new Date('2026-12-05T03:00:00Z');
+      const start = later(4);
       setNow(start);
       const due = new Date(start.getTime() + 3 * 24 * HOUR);
       const id = await published(s, { due_at: due.toISOString() });
@@ -457,7 +463,7 @@ describe('homework API', () => {
     it('takes the late penalty off, keeps scores hidden until published, then stops further hand-ins', async () => {
       const s = await school();
       await call('PATCH', '/homework/settings', s.ownerToken, { late_penalty: { type: 'PER_DAY', percent: 10 } });
-      const start = new Date('2026-12-01T03:00:00Z');
+      const start = later();
       setNow(start);
       const id = (await call<Homework>('POST', '/homework', s.rinaToken, draft([s.mathOffering], { due_at: new Date(start.getTime() + HOUR).toISOString() }))).body.payload.id;
       await call('POST', `/homework/${id}/publish`, s.rinaToken, {});

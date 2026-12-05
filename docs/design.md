@@ -222,6 +222,18 @@ All jobs run in the worker on BullMQ.
 - **JWT claims:** `sub`, `role`, `sid` (session id), `ver` (token version, bumped to log out everywhere).
 - **Organisation is not in the JWT.** It comes from the header, so switching workspace needs no new token. *(Superseded: as built, `POST /auth/select-context` issues a new token carrying `organization_id`, `member_role` and `session_mode`; `X-Organization-Id` must match it or the API answers 403, and personal sessions ignore the header. See `OrganizationContextGuard` and `docs/mobile/api.md` §4.)*
 - **Built in PM-01 (decided 17 Nov 2026, signed-in devices):** `refresh_tokens` (user module, migration `1756510000000-RefreshTokens`) has a row per signed-in device: SHA-256 of its refresh token, the token it replaced and when, platform (WEB, ANDROID, IOS; the app sends `device` at login and refresh, the web is named from its User-Agent), last use, expiry (30 days from the last refresh) and when and why it was signed out; rows are never deleted. Login (password, organisation, Google) adds a device; refresh and select-context rotate the same row (`RefreshTokensService.issue` with the JWT's new `sid` claim). A replaced token is accepted for 60 s (two tabs refreshing at once); used later it signs that device out (`REUSED`). `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/sessions/revoke-others`; a password change signs out the other devices and a reset all of them (audit `user.sign_out_devices`). A token still in `users.refresh_token` (before PM-01) works once and moves into a device row; the column is no longer written and is dropped only with the owner's approval (P11-04). Owner decisions: the access token is not checked per request, so it keeps working up to 30 minutes after a sign-out; revoked and expired rows are kept. `ver` (token version) is not used.
+- **Built for mobile-api #358 (24 Nov 2026, account deletion; owner decisions):**
+  - **Endpoints:** `GET /me/account-deletion`, `POST /me/account-deletion/otp` and `POST /me/account-deletion` (`AccountDeletionService`, auth module).
+  - **Confirming:** the person confirms with their password or a 5-minute SMS code (event `auth.account_deletion`, sent through the outbox). Wrong answers of either kind lock for 15 minutes after 5 tries.
+  - **No hard delete.** In one transaction:
+    1. the user row is deactivated and anonymised: name "Deleted user", email null, phone a `del-…` placeholder, an unknown password, plus `deleted_at`, `deleted_by` and `deletion_reason` (migration `1756560000000-AccountDeletion`);
+    2. their memberships are soft-removed;
+    3. their own solo workspace is closed and renamed;
+    4. their current enrolments become LEFT.
+  - **After the transaction:** every device is signed out (`ACCOUNT_DELETED`), and the deletion is audited as `user.account_deleted`.
+  - **What stays:** marks, attendance, hand-ins and messages, shown under "Deleted user". The phone and email may sign up again as a new account.
+  - **Owners:** an owner of an open organisation (not their solo workspace) is refused with 409 `OWNER_MUST_TRANSFER` until it has another owner. There is no hand-over yet, so they go through support (docs/TODO.md).
+  - **Not yet:** deleting by an admin. Only the person themself can delete their account.
 - **Fixes from the review:**
   - The rate limiter keys on the **verified** user id, or on IP + identifier for login, OTP and reset.
   - OTPs come from `crypto.randomInt` and lock after 5 wrong tries for 15 minutes.
@@ -244,6 +256,19 @@ All jobs run in the worker on BullMQ.
 * **Clients (P2-02 web):** the signed-in layout loads `/me/entitlements` once per page load (teachers only) and shares it. A 403 with `FEATURE_NOT_IN_PLAN` or `PLAN_LIMIT_REACHED` opens the locked-feature dialog instead of a toast; "owner or admin" means a solo teacher in their own workspace or a school's OWNER/ADMIN (`useBillingAccess`), who also are the only ones offered plans on Billing. Menu items can carry a `feature` key and are hidden while it is off. "More features" (`/features`) lists the catalog with translated names and "Request this feature". Platform admins set plan, feature switches and limits (optional end date and reason) per organisation in Admin → Organisations, which lists solo teachers' workspaces with `GET /organizations/admin?kind=SOLO`, and work through Admin → Feature requests.
 
 * **Built in P3-01 (decided):** `attendance` is the first epic key and the first whole-feature gate: `@RequiresFeature('attendance')` on `/attendance/settings` and `/holidays` (holidays move to "`attendance` or `calendar`" when P5 adds the `calendar` key), and the first menu items with `feature` (Attendance settings, Holidays). The Premium and Pro presets include it for new installs only; existing plans are switched on in Admin → Plans. The method keys (`attendance.zkteco`, `attendance.app_checkin`, `attendance.selfie`) are added with those methods.
+
+**Optional features per organisation (owner brief, 5 Dec 2026, decided by me on the owner's go-ahead).**
+- **Optional features:** attendance, homework, calendar, performance, chat, resources and integrity (`OPTIONAL_FEATURE_KEYS`). Fees will join them with fee collection.
+- **New organisations start with every optional feature off,** whatever their plan includes. That covers sign-up registrations and solo workspaces. A feature is on only while a platform admin has switched it on (a feature override).
+  - The flag is `organizations.optional_features_off`, set at creation (migration `1756570000000-OptionalFeatures`).
+  - `EntitlementsService` applies it, reading the flag through `to_jsonb` so it can't fail in the minutes before the migration runs.
+  - Removing an optional override goes back to off, not to the plan.
+- **Existing organisations keep following their plan.** Their flag is false.
+- **The core still follows the plan:** classes, tests, results, question types and proctoring. `ielts` follows the plan as before.
+- **Feature requests** can also be rejected (`PATCH /subscriptions/admin/feature-requests/:id/reject`, optional reason): status `REJECTED`, with `decision_note` and `handled_by`. The requester hears the outcome in-app only (`feature_request.granted` / `feature_request.rejected`).
+- **Admin → Organisations → Plan & features** starts with *Optional features*: each with On, Off or Requested (who asked, when, their note), an instant switch, and Approve/Reject for open requests. `GET …/entitlements` adds `optional_features`, `optional_features_off` and `pending_requests`.
+- **Approving a registration** offers ticks to switch optional features on at once.
+
 
 ### 8.4 Real-time
 
@@ -593,6 +618,24 @@ Departments, programmes, prerequisites, credit-weighted CGPA and registration wi
 - **Print / Save as PDF:** each tab has a print sheet rendered under `<body>` and shown only when printing. It has the organisation, the title, the section and month (or date or period) and the letter legend, with A4 landscape, the header row repeated on every page, rows never split, and each section of the daily summary kept together. The browser's print writes the PDF, so Bangla is shaped by the browser's fonts. **No PDF or Excel package:** jsPDF does not shape Bangla conjuncts, and a real .xlsx needs a package (TODO).
 - All text in English and Bangla, with Bangla digits in Bangla.
 
+**Teacher roll call (ATT-21, 5 Dec 2026).**
+- **Data:** `section_attendance_mode` has a third value, `ROLL_CALL`, and records made by it have source `ROLL_CALL` (migration `1756580000000-RollCall`, enum values only).
+- **Staff-entered modes** (`isStaffEntered`: paper register and roll call) share these rules:
+  - no self check-in (409 `ATTENDANCE_CHECKIN_ROLL_CALL`);
+  - the closing job saves no Absent;
+  - a student without a mark is `NOT_RECORDED` and holds back their absence SMS.
+- **API:** `POST /attendance/sessions/:slotId/:date/roll-call` with `{ marks: [{ student_id, status: PRESENT|ABSENT }] }`.
+  - It must cover every student of the class who is not on approved leave (400 `ATTENDANCE_ROLL_CALL_INCOMPLETE` with `missing`/`unknown`). Those on leave are saved as LEAVE.
+  - The calling teacher, if they teach the class, is saved as Present.
+  - A changed mark updates the record and adds an `attendance_corrections` row ("Roll call changed").
+  - It writes the audit row `attendance.roll_call` with the counts, then releases held-back absence SMS for a day that has already ended.
+- **When:**
+  - teachers from check-in opening until the end of that day;
+  - owners, admins and assistants also any past day of an open session;
+  - otherwise 409 `ATTENDANCE_ROLL_CALL_NOT_NOW`. A section in another mode gets 409 `ATTENDANCE_ROLL_CALL_NOT_ROLL_CALL`.
+- **The class view** adds `can_take_roll_call` and `roll_call_taken`.
+- **Web:** Class setup offers "Teacher roll call". The class drawer shows the roll-call panel, and the class list a Roll taken / not taken pill.
+
 ### 9.5 Homework
 
 | Table | Status | Purpose and key columns |
@@ -858,6 +901,32 @@ In IELTS workspaces the UI calls the syllabus a **course path**, built from each
 *Hosting.* LiveKit and Egress need their own server, sized for video (UDP ports open, TLS on a `live.` sub-domain, about 2–4 CPU cores per recording running at once). Outgoing bandwidth is the main cost, so the media server should go where outgoing traffic is included or cheap; the rest stays on AWS. Beta gets one small media server for testing; production sizing belongs to P11-03. The code does not depend on where it runs (LiveKit Cloud has the same API).
 
 *Packages (named with versions for approval in the PR that adds each).* Backend `livekit-server-sdk` (tokens, rooms, egress, webhook signatures). Web `livekit-client`, `@livekit/components-react`, `@livekit/components-styles`, `hls.js`. Servers (Docker images, not npm): `livekit/livekit-server`, `livekit/egress`. All Apache 2.0.
+
+### 9.10a Fee collection (Epic 12, built 5 Dec 2026)
+
+Module `fees` (migration `1756590000000-Fees`) owns these tables. Nothing is hard-deleted.
+
+| Table | Purpose |
+| --- | --- |
+| fee\_plans | One per section: `monthly_amount` (numeric 12,2), `due_day` (1–28), `start_month` ("YYYY-MM"); changed in place, with the change in the audit log |
+| fee\_adjustments | A student's DISCOUNT\_AMOUNT, DISCOUNT\_PERCENT (1–100) or WAIVER in a section; one active per student and section (partial unique index); removed softly (`removed_at`/`removed_by`) |
+| fee\_dues | One per student, section and month ("YYYY-MM"): `amount`, `discount`, `waived`, `paid` (sum of payments not voided), `due_date`, `last_paid_on` |
+| fee\_payments | Payments against a due: `amount` > 0, `method` (CASH, BKASH, NAGAD, ROCKET, BANK, OTHER), `paid_on`, `reference`, `note`, `recorded_by`; voided with `voided_at`, `voided_by`, `void_reason` |
+
+- **Dues are made lazily.** Opening a month's sheet (or the overview) inserts the missing dues: insert-or-ignore on (section, student, month), for every ACTIVE student whose enrolment started by the end of the month. The price comes from the plan and the student's active adjustment at that moment. There is no worker job.
+- **Re-pricing:** a new plan amount or adjustment re-prices dues from this month on with `paid = 0`.
+- **Payments** lock the due row. More than is outstanding gets 409 `FEES_OVERPAYMENT`; a waived due gets 409 `FEES_WAIVED`.
+- **Reminders** go through the outbox: event `fees.reminder` (SMS, guardian's language, organisation credits). The dedupe key covers due, guardian and day.
+- **API** (`FeatureGuard` `fees`; owners, admins and assistants, or a solo teacher; `FEES_STAFF_ONLY` otherwise):
+  - `GET /fees?month=` (overview);
+  - `GET /fees/sections/:id?month=` (sheet);
+  - `PUT /fees/sections/:id/plan`;
+  - `PUT` / `DELETE /fees/sections/:id/students/:studentId/adjustment`;
+  - `POST /fees/dues/:id/payments`;
+  - `POST /fees/payments/:id/void`;
+  - `POST /fees/sections/:id/reminders?month=`.
+- **Audit:** `fees.plan_save`, `fees.adjustment_save` / `remove`, `fees.payment_record` / `void`, `fees.reminders_send`.
+- **Web:** `/fees` in the menu for owners, admins, staff and solo teachers when `fees` is on. It has a class picker, month arrows, totals tiles, the sheet (Paid in full, Payments drawer with record and void, Discount drawer), the Monthly fee drawer, Send reminders (confirmed) and a CSV download.
 
 ### 9.11 MongoDB (chat)
 
