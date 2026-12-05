@@ -1006,6 +1006,45 @@ The syllabus is the topic list that question tags (QA-01), homework (HW-01) and 
 - **Platform admin report:** the same figures per organisation and month, with an estimated cost per organisation (from cost rates the admin sets) beside what it pays.
 - Plans carry the allowances: active students, live-class hours per month, the largest live class, recording retention days, ended-course visibility days, number of branches, and whether live classes or only meeting links are included. Add-on packs raise an allowance for a month or for good.
 
+## Epic 12 — Fee collection (added 5 Dec 2026)
+
+**Goal:** a teacher or school can see, for every batch and month, who paid the monthly fee, who still owes and how much, without a separate spreadsheet. It comes from beta-promotion feedback. The feature key is `fees`; it is optional, so it is off until a platform admin switches it on.
+
+**FEE-01 · Monthly fee per batch (Must)** As an owner, admin, staff member or solo teacher, I want to set each class's (batch's) monthly fee so that every student gets a monthly due.
+
+- **Amount and timing:** set the amount in Taka (0 = free), the day of the month it is due (1–28) and the first month.
+- **Dues are automatic:** a month's sheet always lists every active student who had joined by the end of that month. There are no months before the first month or after this month.
+- **Changing the amount** re-prices this month onward for students who haven't paid yet. Paid months keep their price.
+
+**FEE-02 · Record payments (Must)** As staff, I want to mark students paid, fully or in part, so that the sheet shows who still owes.
+
+- **Recording:** "Paid in full" records the outstanding amount. A payment can also be part of it, with the method (cash, bKash, Nagad, Rocket, bank, other: a label only), the date and an optional reference.
+- **Limits:** never more than is owed (`FEES_OVERPAYMENT`).
+- **Mistakes:** a mistaken payment is voided with a reason, never deleted.
+- **Status:** Paid, Part paid, Unpaid or Waived, plus "Overdue" after the due day.
+
+**FEE-03 · Discounts and waivers (Should)** As staff, I want to give a student a fixed or percent discount, or waive the fee, so that siblings and scholarship students are charged right.
+
+- **One per student:** one active adjustment per student and class, with a reason; it is kept with who removed it.
+- **Applies forward:** it applies to unpaid months from this one on.
+
+**FEE-04 · Totals and the sheet (Must)** As an owner, I want each class's and each month's totals so that I know what came in.
+
+- **The sheet's totals:** students, expected, collected, still owed, and how many are paid, part paid, unpaid and waived.
+- **Overview:** every class with its month's totals, plus the totals of all classes.
+- **Download:** a CSV of the sheet (roll, name, fee, discount, paid, owed, status).
+
+**FEE-05 · Reminders (Should)** As staff, I want to text the guardians of students who still owe so that I don't have to call each one.
+
+- **One button per class and month:** an SMS to the guardians of every student who still owes, in the guardian's language, on the organisation's SMS credits, at most once a day per student and guardian.
+- **Nothing automatic:** no reminders are sent on their own.
+
+**Not in v1** (docs/TODO.md):
+- receipts;
+- a student or guardian view of dues;
+- online payment (P11, SSLCommerz);
+- one-time fees (admission, exam).
+
 ## Feature-to-module map
 
 Features are grouped into three sellable modules plus add-ons. Any account can buy Management only, Exams (with or without Proctoring), or both. Within a module, platform admins can still switch individual features on or off (FND-07).
@@ -1034,7 +1073,7 @@ These came up while defining the features above and are deliberately left out of
 
 | Item | Why later |
 | --- | --- |
-| Fee collection and dues | Agreed as a future epic. It will reuse guardians, SMS credits and the academic structure. |
+| Fee collection and dues | Monthly fees built as Epic 12 (5 Dec 2026); online payment, receipts and one-time fees are still future work. |
 | Guardian login / parent app | v1 uses SMS and secure PDF links only. |
 | Automatic face recognition for attendance | v1 photos are proof only (ATT-08); recognition needs accuracy testing and consent rules. |
 | Internet plagiarism comparison | Needs a paid third-party service (PLG scope). |

@@ -51,6 +51,7 @@ export const HELP_GUIDES: Record<HelpAudience, HelpStep[]> = {
     { key: "whoTeachesWhat", route: "/organization/assignments" },
     { key: "sessions", route: "/sessions" },
     { key: "attendanceSettings", route: "/attendance-settings" },
+    { key: "fees", route: "/fees" },
     { key: "plan", route: "/billing" },
   ],
   branchManager: [
@@ -63,6 +64,7 @@ export const HELP_GUIDES: Record<HelpAudience, HelpStep[]> = {
     { key: "markAnswers", route: "/grading" },
     { key: "takeAttendance", route: "/attendance" },
     { key: "setHomework", route: "/homework" },
+    { key: "fees", route: "/fees" },
     { key: "plan", route: "/billing" },
   ],
   ieltsStaff: [

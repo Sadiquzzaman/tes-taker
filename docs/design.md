@@ -902,6 +902,32 @@ In IELTS workspaces the UI calls the syllabus a **course path**, built from each
 
 *Packages (named with versions for approval in the PR that adds each).* Backend `livekit-server-sdk` (tokens, rooms, egress, webhook signatures). Web `livekit-client`, `@livekit/components-react`, `@livekit/components-styles`, `hls.js`. Servers (Docker images, not npm): `livekit/livekit-server`, `livekit/egress`. All Apache 2.0.
 
+### 9.10a Fee collection (Epic 12, built 5 Dec 2026)
+
+Module `fees` (migration `1756590000000-Fees`) owns these tables. Nothing is hard-deleted.
+
+| Table | Purpose |
+| --- | --- |
+| fee\_plans | One per section: `monthly_amount` (numeric 12,2), `due_day` (1–28), `start_month` ("YYYY-MM"); changed in place, with the change in the audit log |
+| fee\_adjustments | A student's DISCOUNT\_AMOUNT, DISCOUNT\_PERCENT (1–100) or WAIVER in a section; one active per student and section (partial unique index); removed softly (`removed_at`/`removed_by`) |
+| fee\_dues | One per student, section and month ("YYYY-MM"): `amount`, `discount`, `waived`, `paid` (sum of payments not voided), `due_date`, `last_paid_on` |
+| fee\_payments | Payments against a due: `amount` > 0, `method` (CASH, BKASH, NAGAD, ROCKET, BANK, OTHER), `paid_on`, `reference`, `note`, `recorded_by`; voided with `voided_at`, `voided_by`, `void_reason` |
+
+- **Dues are made lazily.** Opening a month's sheet (or the overview) inserts the missing dues: insert-or-ignore on (section, student, month), for every ACTIVE student whose enrolment started by the end of the month. The price comes from the plan and the student's active adjustment at that moment. There is no worker job.
+- **Re-pricing:** a new plan amount or adjustment re-prices dues from this month on with `paid = 0`.
+- **Payments** lock the due row. More than is outstanding gets 409 `FEES_OVERPAYMENT`; a waived due gets 409 `FEES_WAIVED`.
+- **Reminders** go through the outbox: event `fees.reminder` (SMS, guardian's language, organisation credits). The dedupe key covers due, guardian and day.
+- **API** (`FeatureGuard` `fees`; owners, admins and assistants, or a solo teacher; `FEES_STAFF_ONLY` otherwise):
+  - `GET /fees?month=` (overview);
+  - `GET /fees/sections/:id?month=` (sheet);
+  - `PUT /fees/sections/:id/plan`;
+  - `PUT` / `DELETE /fees/sections/:id/students/:studentId/adjustment`;
+  - `POST /fees/dues/:id/payments`;
+  - `POST /fees/payments/:id/void`;
+  - `POST /fees/sections/:id/reminders?month=`.
+- **Audit:** `fees.plan_save`, `fees.adjustment_save` / `remove`, `fees.payment_record` / `void`, `fees.reminders_send`.
+- **Web:** `/fees` in the menu for owners, admins, staff and solo teachers when `fees` is on. It has a class picker, month arrows, totals tiles, the sheet (Paid in full, Payments drawer with record and void, Discount drawer), the Monthly fee drawer, Send reminders (confirmed) and a CSV download.
+
 ### 9.11 MongoDB (chat)
 
 | Collection | Status | Notes |

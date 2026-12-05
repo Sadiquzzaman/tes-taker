@@ -83,7 +83,8 @@
     "plagiarismSettings": "Plagiarism settings",
     "ieltsCourses": "Courses",
     "ieltsMyCourses": "My courses",
-    "brandHome": "Instructor: go to Today"
+    "brandHome": "Instructor: go to Today",
+    "fees": "Fees"
   },
   "shell": {
     "organization": "Organization",
@@ -2325,7 +2326,8 @@
       "Communication": "Communication",
       "Resources": "Resources",
       "IELTS": "IELTS",
-      "Integrity": "Integrity"
+      "Integrity": "Integrity",
+      "Fees": "Fees"
     },
     "catalog": {
       "allow_graded_questions": {
@@ -2479,6 +2481,10 @@
       "live_class_links": {
         "name": "Online class links",
         "description": "Online classes by a Zoom or Google Meet link in the course timetable."
+      },
+      "fees": {
+        "name": "Fee collection",
+        "description": "Monthly fee sheet per class: who paid, who owes, discounts, totals and reminder SMS to guardians"
       }
     },
     "limits": {
@@ -6303,6 +6309,10 @@
       "users": {
         "title": "Find a user",
         "body": "Look up any account on the platform."
+      },
+      "fees": {
+        "title": "Collect monthly fees",
+        "body": "Set each class's monthly fee, record payments and see who still owes."
       }
     },
     "account": {
@@ -6315,6 +6325,148 @@
       "admin": "Ask your organisation's owner or admin. They decide which pages and features you get.",
       "features": "Need a feature your plan doesn't have? Ask for it on <link>More features</link>.",
       "none": "Support contact details are coming soon."
+    }
+  },
+  "fees": {
+    "title": "Fees",
+    "intro": "Monthly fees by class: who paid, who still owes, and the totals.",
+    "loadFailed": "The fees did not load.",
+    "noSections": "There are no classes in an open session yet.",
+    "section": "Class",
+    "month": "Month",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "noPlan": "This class has no monthly fee yet",
+    "noPlanHint": "Set the monthly fee to start the sheet. Every student of the class gets a row each month.",
+    "planLine": "{amount} a month · {month} · due on {due}",
+    "sheetCaption": "Fees of {section}, {month}",
+    "noStudents": "No students in this class.",
+    "student": "Student",
+    "fee": "Fee",
+    "paid": "Paid",
+    "outstanding": "Owed",
+    "status": "Status",
+    "actions": "Actions",
+    "overdue": "Overdue",
+    "payInFull": "Paid in full",
+    "payInFullFor": "Mark {name} paid in full",
+    "payments": "Payments",
+    "paymentsFor": "Payments of {name}",
+    "discountButton": "Discount",
+    "discountFor": "Discount for {name}",
+    "download": "Download CSV",
+    "statuses": {
+      "PAID": "Paid",
+      "PARTIAL": "Part paid",
+      "UNPAID": "Unpaid",
+      "WAIVED": "Waived"
+    },
+    "adjustment": {
+      "WAIVER": "Waived",
+      "DISCOUNT_PERCENT": "{value}% off",
+      "DISCOUNT_AMOUNT": "{value} off"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "BKASH": "bKash",
+      "NAGAD": "Nagad",
+      "ROCKET": "Rocket",
+      "BANK": "Bank",
+      "OTHER": "Other"
+    },
+    "totals": {
+      "expected": "Expected",
+      "collected": "Collected",
+      "outstanding": "Still owed",
+      "students": "Students",
+      "counts": "{paid, number} paid · {partial, number} part · {unpaid, number} unpaid"
+    },
+    "csv": {
+      "roll": "Roll",
+      "name": "Name",
+      "fee": "Fee",
+      "discount": "Discount",
+      "paid": "Paid",
+      "outstanding": "Owed",
+      "status": "Status"
+    },
+    "plan": {
+      "set": "Set monthly fee",
+      "edit": "Monthly fee",
+      "title": "Set the monthly fee",
+      "editTitle": "Change the monthly fee",
+      "intro": "What each student of this class pays every month.",
+      "amount": "Monthly fee (Taka)",
+      "amountHint": "0 for a free class.",
+      "dueDay": "Due on day",
+      "dueDayHint": "Day of the month the fee is due (1–28). After it, unpaid fees show as overdue.",
+      "startMonth": "First month",
+      "startMonthHint": "No fees are made before this month.",
+      "changeNote": "A new amount applies from this month to students who haven't paid yet; months already paid keep their amount.",
+      "save": "Save",
+      "saved": "Monthly fee saved"
+    },
+    "payment": {
+      "title": "Payments of {name}",
+      "summary": "Fee {net} · paid {paid} · owed {outstanding}",
+      "record": "Record a payment",
+      "amount": "Amount (Taka)",
+      "amountHint": "Up to {outstanding}. A part payment is fine.",
+      "method": "Paid by",
+      "paidOn": "Paid on",
+      "reference": "Reference (optional)",
+      "referenceHint": "Receipt number or bKash/Nagad transaction ID.",
+      "save": "Save payment",
+      "saved": "Payment saved",
+      "savedFor": "{name} marked paid in full",
+      "waived": "This month is waived for the student.",
+      "nothingOwed": "Nothing is owed for this month.",
+      "history": "Payments this month",
+      "none": "No payments yet.",
+      "line": "{amount} by {method} on {date}",
+      "voided": "Voided",
+      "voidedBecause": "Voided: {reason}",
+      "void": "Void",
+      "voidReason": "Why void it?",
+      "voidHint": "The payment is kept, marked voided, and the amount is owed again.",
+      "keep": "Keep it",
+      "confirmVoid": "Void payment",
+      "voidedToast": "Payment voided"
+    },
+    "discount": {
+      "title": "Discount for {name}",
+      "intro": "A discount or waiver for this student in this class, every month.",
+      "kind": "Discount",
+      "kinds": {
+        "NONE": "No discount",
+        "DISCOUNT_AMOUNT": "Fixed amount off",
+        "DISCOUNT_PERCENT": "Percent off",
+        "WAIVER": "Waive the fee (pays nothing)"
+      },
+      "amount": "Amount off (Taka)",
+      "percent": "Percent (1–100)",
+      "reason": "Reason (optional)",
+      "reasonHint": "For example: sibling, scholarship.",
+      "note": "It applies from this month to months not paid yet.",
+      "save": "Save",
+      "saved": "Discount saved",
+      "removed": "Discount removed"
+    },
+    "reminders": {
+      "button": "Send reminders",
+      "title": "Send fee reminders?",
+      "detail": "{students, plural, one {The guardians of # student who still owes get an SMS} other {The guardians of # students who still owe get an SMS}}, on your SMS credits. Pressing it again today sends nothing more.",
+      "confirm": "Send SMS",
+      "sent": "{students, number} students reminded · {sms, number} SMS"
+    },
+    "errors": {
+      "FEES_STAFF_ONLY": "Only owners, admins and staff manage fees.",
+      "FEES_NO_PLAN": "Set the monthly fee first.",
+      "FEES_MONTH_OUT_OF_RANGE": "There are no fees for that month: it is before the first month or after this month.",
+      "FEES_OVERPAYMENT": "That is more than the student owes.",
+      "FEES_WAIVED": "This month is waived for the student.",
+      "FEES_PAYMENT_VOIDED": "That payment is already voided.",
+      "FEES_STUDENT_NOT_IN_SECTION": "That student is not in this class."
     }
   }
 }

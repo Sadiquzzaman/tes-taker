@@ -60,6 +60,22 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
     body: 'আপনার Instructor অ্যাকাউন্ট মুছে ফেলার কোড {{otp}}। ৫ মিনিট পর্যন্ত বৈধ। আপনি না চাইলে এটি উপেক্ষা করুন।',
   },
 
+  // Fee reminder to guardians (5 Dec 2026)
+  {
+    event_type: NOTIFICATION_EVENTS.FEES_REMINDER,
+    channel: SMS,
+    locale: 'en',
+    subject: null,
+    body: '{{student_name}} ({{class_name}}): ৳{{amount}} fee for {{month}} is unpaid. Please pay soon. {{organization_name}}',
+  },
+  {
+    event_type: NOTIFICATION_EVENTS.FEES_REMINDER,
+    channel: SMS,
+    locale: 'bn',
+    subject: null,
+    body: '{{student_name}} ({{class_name}}): {{month}} মাসের ৳{{amount}} বেতন বাকি। অনুগ্রহ করে শিগগির পরিশোধ করুন। {{organization_name}}',
+  },
+
   // Class invitation
   {
     event_type: NOTIFICATION_EVENTS.CLASS_INVITATION,

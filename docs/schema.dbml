@@ -2096,3 +2096,76 @@ Table exam_attempt_reviews {
   }
   Note: 'NEW, BUILT P8-04 (PRO-05; exams module, migration ExamAttemptReviews); append-only history of decisions'
 }
+
+Table fee_plans {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, unique, ref: > sections.id]
+  monthly_amount numeric(12,2) [not null, note: 'CHECK >= 0']
+  due_day smallint [not null, default: 10, note: 'CHECK 1–28']
+  start_month char(7) [not null, note: 'YYYY-MM; no dues before it']
+  created_by uuid
+  created_at timestamptz
+  updated_by uuid
+  updated_at timestamptz
+  Note: 'BUILT 5 Dec 2026 (Epic 12, fees module, migration Fees)'
+}
+
+Table fee_adjustments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, ref: > sections.id]
+  student_id uuid [not null, ref: > users.id]
+  kind varchar(20) [not null, note: 'DISCOUNT_AMOUNT | DISCOUNT_PERCENT | WAIVER (CHECK, value rules)']
+  value numeric(12,2) [note: 'Taka, or percent 1–100; null for WAIVER']
+  reason varchar(300)
+  created_by uuid
+  created_at timestamptz
+  removed_at timestamptz
+  removed_by uuid
+  Indexes {
+    (section_id, student_id) [unique, note: 'UQ_fee_adjustments_active WHERE removed_at IS NULL']
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); removed softly'
+}
+
+Table fee_dues {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  section_id uuid [not null, ref: > sections.id]
+  student_id uuid [not null, ref: > users.id]
+  month char(7) [not null, note: 'YYYY-MM']
+  amount numeric(12,2) [not null]
+  discount numeric(12,2) [not null, default: 0]
+  waived boolean [not null, default: false]
+  paid numeric(12,2) [not null, default: 0, note: 'sum of payments not voided']
+  due_date date [not null]
+  last_paid_on date
+  created_at timestamptz
+  updated_at timestamptz
+  Indexes {
+    (section_id, student_id, month) [unique]
+    (organization_id, month)
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); made when a month is first opened or paid into'
+}
+
+Table fee_payments {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  due_id uuid [not null, ref: > fee_dues.id]
+  amount numeric(12,2) [not null, note: 'CHECK > 0']
+  method varchar(10) [not null, note: 'CASH | BKASH | NAGAD | ROCKET | BANK | OTHER (a label; no money moves through Instructor)']
+  paid_on date [not null]
+  reference varchar(100)
+  note varchar(300)
+  recorded_by uuid [not null]
+  created_at timestamptz
+  voided_at timestamptz
+  voided_by uuid
+  void_reason varchar(300)
+  Indexes {
+    due_id
+  }
+  Note: 'BUILT 5 Dec 2026 (Epic 12); voided with a reason, never deleted'
+}

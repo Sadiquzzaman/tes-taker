@@ -318,6 +318,19 @@ export class SectionsService {
   }
 
   /** Sections of the organisation with their class and session, by id (unknown ids are left out). */
+  /** Sections of the organisation's open (ACTIVE) sessions, with class and session, by class then name (fees, 5 Dec 2026). */
+  async openSectionsWithClasses(organizationId: string): Promise<SectionEntity[]> {
+    return tenantScoped(this.sectionRepo)
+      .forOrganization(organizationId)
+      .createQueryBuilder('section')
+      .innerJoinAndSelect('section.class', 'class')
+      .innerJoinAndSelect('section.session', 'session')
+      .andWhere('session.status = :active', { active: AcademicSessionStatusEnum.ACTIVE })
+      .orderBy('class.class_name', 'ASC')
+      .addOrderBy('section.name', 'ASC')
+      .getMany();
+  }
+
   async findSectionsWithClasses(organizationId: string, ids: string[]): Promise<SectionEntity[]> {
     if (ids.length === 0) return [];
     return tenantScoped(this.sectionRepo)
