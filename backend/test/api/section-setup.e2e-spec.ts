@@ -254,7 +254,7 @@ describe('section setup API', () => {
     expect((await t.dataSource.getRepository(SectionEntity).findOneByOrFail({ id: s6A.id })).branch_id).toBeNull();
     expect((await patchSection(token, s6A.id, { grace_minutes: 0 })).body.payload.grace_minutes).toBe(0);
 
-    for (const body of [{ grace_minutes: 61 }, { grace_minutes: -1 }, { class_type: 'HYBRID' }, { mode: 'ROLL_CALL' }, { branch_id: 'x' }]) {
+    for (const body of [{ grace_minutes: 61 }, { grace_minutes: -1 }, { class_type: 'HYBRID' }, { mode: 'FINGERPRINT' }, { branch_id: 'x' }]) {
       expect([body, (await patchSection(token, s6A.id, body)).status]).toEqual([body, 400]);
     }
     // A removed branch, or another organisation's, cannot be chosen.

@@ -126,7 +126,7 @@ interface AttendanceRecord {
   status: AttendanceStatus;
   checked_in_at: string | null;
   late_minutes: number | null;
-  source: "SELF" | "AUTO_ABSENT" | "IMPORT" | "CORRECTION";
+  source: "SELF" | "AUTO_ABSENT" | "IMPORT" | "CORRECTION" | "ROLL_CALL";
   distance_m: number | null;
   accuracy_m: number | null;
   flag: "EDGE_ACCURACY" | "IMPOSSIBLE_JUMP" | null;
