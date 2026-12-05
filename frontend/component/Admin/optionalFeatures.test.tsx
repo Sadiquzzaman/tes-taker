@@ -37,7 +37,7 @@ const adminView = (): AdminOrganizationEntitlements => ({
     limits: {},
     usage: { exams_used_this_month: 0, total_exams_used: 0 },
   },
-  overrides: [{ key: "chat", value: true, expires_at: null }],
+  overrides: [{ id: "o-chat", key: "chat", value: true, expires_at: null }],
   optional_features: OPTIONAL,
   optional_features_off: true,
   pending_requests: [{ id: "req-1", feature_key: "attendance", note: "Roll call for my batches", created_at: "2026-12-04T10:00:00.000Z", user: { id: "u1", full_name: "Shapla Roy" } }],
