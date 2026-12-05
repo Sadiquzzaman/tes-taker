@@ -6073,5 +6073,217 @@
     "myTitle": "My courses",
     "myIntro": "Your IELTS courses, their dates and your teachers.",
     "myEmpty": "You are not in any course yet"
+  },
+  "help": {
+    "title": "Help",
+    "intro": "Short guides for what you can do here. Each step opens the page it talks about.",
+    "noSteps": "Your menu doesn't have these pages yet. Ask whoever runs your workspace to switch them on.",
+    "guide": {
+      "student": {
+        "title": "Getting started as a student",
+        "intro": "Your school day in Instructor, step by step."
+      },
+      "teacher": {
+        "title": "Getting started as a teacher",
+        "intro": "Your classes, attendance, tests and homework."
+      },
+      "school": {
+        "title": "Running your school",
+        "intro": "Set up your organisation, then keep it running."
+      },
+      "branchManager": {
+        "title": "Running your branch",
+        "intro": "What a branch manager can open today."
+      },
+      "solo": {
+        "title": "Teaching on your own",
+        "intro": "Your own classes, tests and students."
+      },
+      "ieltsStaff": {
+        "title": "Running IELTS courses",
+        "intro": "Courses, students, tests and marking."
+      },
+      "ieltsStudent": {
+        "title": "Getting started with IELTS",
+        "intro": "Your course, your tests and your progress."
+      },
+      "platform": {
+        "title": "Running the platform",
+        "intro": "The pages platform admins use most."
+      }
+    },
+    "steps": {
+      "today": {
+        "title": "Start on Today",
+        "body": "Your classes, tests and work for today, in one place."
+      },
+      "checkIn": {
+        "title": "Check in to class",
+        "body": "Mark yourself present when class starts, and see your attendance."
+      },
+      "takeTest": {
+        "title": "Take a test",
+        "body": "Open a test when it starts and hand it in before time runs out."
+      },
+      "handInHomework": {
+        "title": "Hand in homework",
+        "body": "Write your answer, or add photos and files, then hand it in."
+      },
+      "results": {
+        "title": "See your results",
+        "body": "Your marks, grades and how you are doing in each subject."
+      },
+      "askLeave": {
+        "title": "Ask for leave",
+        "body": "Tell your school when you will miss classes, and why."
+      },
+      "timetable": {
+        "title": "Check your timetable",
+        "body": "Which class is when, every day of the week."
+      },
+      "chat": {
+        "title": "Message your class",
+        "body": "Chat with your class and your teachers."
+      },
+      "takeAttendance": {
+        "title": "Take attendance",
+        "body": "Mark who is present, late or absent in your class."
+      },
+      "createTest": {
+        "title": "Create a test",
+        "body": "Write the questions, publish the test for a class and follow it live."
+      },
+      "setHomework": {
+        "title": "Set and mark homework",
+        "body": "Give homework with a due date, then mark what students hand in."
+      },
+      "enterMarks": {
+        "title": "Enter marks",
+        "body": "Record marks from paper exams and class work."
+      },
+      "reportCards": {
+        "title": "Make report cards",
+        "body": "Report cards from the marks, ready to share with guardians."
+      },
+      "approveLeave": {
+        "title": "Answer leave requests",
+        "body": "Approve or refuse leave for the students you look after."
+      },
+      "resources": {
+        "title": "Share resources",
+        "body": "Notes, files and links for your classes."
+      },
+      "overview": {
+        "title": "See the overview",
+        "body": "How your school is doing today, and what needs attention."
+      },
+      "inviteStaff": {
+        "title": "Invite teachers and staff",
+        "body": "Add your teachers and staff, and give each one a role."
+      },
+      "addStudents": {
+        "title": "Add students",
+        "body": "Add students one by one or from a list, and see who is waiting to join."
+      },
+      "setUpClasses": {
+        "title": "Set up classes",
+        "body": "Your classes and sections, and the students in each."
+      },
+      "whoTeachesWhat": {
+        "title": "Choose who teaches what",
+        "body": "Give each teacher their subjects and classes."
+      },
+      "sessions": {
+        "title": "Set the school year",
+        "body": "Sessions and terms, so results and attendance add up correctly."
+      },
+      "attendanceSettings": {
+        "title": "Set up attendance",
+        "body": "School days, times, check-in rules and messages to guardians."
+      },
+      "plan": {
+        "title": "Check your plan",
+        "body": "Your plan, what it includes and what you have used."
+      },
+      "branchCourses": {
+        "title": "See your branch's courses",
+        "body": "The courses running at your branch, with their students and teachers."
+      },
+      "createClass": {
+        "title": "Create a class",
+        "body": "Make a class and invite your students with a link or code."
+      },
+      "markAnswers": {
+        "title": "Mark written answers",
+        "body": "Mark the answers a test can't mark by itself, then publish the results."
+      },
+      "ieltsOverview": {
+        "title": "See the overview",
+        "body": "Your courses, tests waiting for marks and students' progress."
+      },
+      "ieltsCourses": {
+        "title": "Run your courses",
+        "body": "Create a course with its dates, batch, teachers and timetable, and add students."
+      },
+      "ieltsStudents": {
+        "title": "Follow your students",
+        "body": "Each student's target bands, test date and progress."
+      },
+      "ieltsTests": {
+        "title": "Build and open tests",
+        "body": "Make practice sets and mocks, then open them for a batch."
+      },
+      "ieltsMarking": {
+        "title": "Mark Writing and Speaking",
+        "body": "Give bands for the answers waiting for a teacher."
+      },
+      "ieltsBandTables": {
+        "title": "Check the band tables",
+        "body": "How Listening and Reading scores turn into bands."
+      },
+      "ieltsMyCourses": {
+        "title": "See your courses",
+        "body": "Your course, its timetable and your teachers."
+      },
+      "ieltsMyTests": {
+        "title": "Take your tests",
+        "body": "Practice sets and mocks your teachers opened for you. Take mocks on a tablet or computer."
+      },
+      "ieltsProgress": {
+        "title": "Follow your progress",
+        "body": "Your bands over time, for each module."
+      },
+      "ieltsProfile": {
+        "title": "Set your target",
+        "body": "Your target bands and your test date."
+      },
+      "approveOrganizations": {
+        "title": "Approve organisations",
+        "body": "New schools and centres waiting for approval."
+      },
+      "teacherRequests": {
+        "title": "Answer teacher requests",
+        "body": "People who asked to teach on their own."
+      },
+      "plans": {
+        "title": "Manage plans",
+        "body": "Prices, features and limits of each plan."
+      },
+      "users": {
+        "title": "Find a user",
+        "body": "Look up any account on the platform."
+      }
+    },
+    "account": {
+      "title": "Your account",
+      "body": "Change your password and notifications, and sign out devices you no longer use, on the <link>Account</link> page. The language switch is at the top of every page."
+    },
+    "stuck": {
+      "title": "Can't find something?",
+      "school": "Ask your teacher or your school's office.",
+      "admin": "Ask your organisation's owner or admin. They decide which pages and features you get.",
+      "features": "Need a feature your plan doesn't have? Ask for it on <link>More features</link>.",
+      "none": "Support contact details are coming soon."
+    }
   }
 }
