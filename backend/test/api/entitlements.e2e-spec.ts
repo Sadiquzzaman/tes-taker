@@ -270,6 +270,42 @@ describe('entitlements API', () => {
     expect(limit.status).toBe(400);
   });
 
+  it("shows a workspace's owner its own requests: pending, granted, rejected with the reason, or closed (mobile-api #373)", async () => {
+    const owner = await make.teacher({ personal_teacher_enabled: false });
+    const school = await make.organization(owner);
+    const token = orgSession(owner, school);
+    const ask = async (feature_key: string) =>
+      (await t.api.post<Payload<{ id: string }>>('/me/feature-requests', { feature_key, note: `Need ${feature_key}` }, token)).body.payload.id;
+    const decide = (id: string, action: string, body: unknown = {}) =>
+      t.api.request('PATCH', `/subscriptions/admin/feature-requests/${id}/${action}`, { body, token: t.tokenFor(admin) });
+    type Mine = { feature_key: string; status: string; note: string | null; decision_note: string | null };
+    const mine = async () => (await t.api.get<Payload<Mine[]>>('/me/feature-requests', token)).body.payload;
+
+    expect(await mine()).toEqual([]);
+    await ask('allow_model_tests');
+    await decide(await ask('allow_passage_questions'), 'grant');
+    await decide(await ask('allow_question_images'), 'reject', { reason: 'Comes with Premium.' });
+    await decide(await ask('allow_question_import_export'), 'handled');
+    expect((await mine()).map((r) => [r.feature_key, r.status, r.decision_note])).toEqual([
+      ['allow_model_tests', 'PENDING', null],
+      ['allow_passage_questions', 'GRANTED', null],
+      ['allow_question_images', 'REJECTED', 'Comes with Premium.'],
+      ['allow_question_import_export', 'CLOSED', null],
+    ]);
+    // Asking again after a rejection: the newest request counts.
+    await ask('allow_question_images');
+    expect((await mine()).find((r) => r.feature_key === 'allow_question_images')).toMatchObject({ status: 'PENDING', decision_note: null });
+
+    // Only the workspace's owner or an admin, and only its own requests.
+    const teacher = await make.teacher({ personal_teacher_enabled: false });
+    await make.member(school, teacher, OrganizationMemberRoleEnum.TEACHER);
+    const refused = await t.api.get<ErrorBody>('/me/feature-requests', orgSession(teacher, school, OrganizationMemberRoleEnum.TEACHER));
+    expect([refused.status, codeOf(refused.body)]).toEqual([403, 'FEATURE_REQUEST_NOT_ALLOWED']);
+    const other = await make.teacher({ personal_teacher_enabled: false });
+    const otherSchool = await make.organization(other);
+    expect((await t.api.get<Payload<Mine[]>>('/me/feature-requests', orgSession(other, otherSchool))).body.payload).toEqual([]);
+  });
+
   it('has no entitlements for a student without a workspace', async () => {
     const student = await make.student();
     expect((await t.api.get('/me/entitlements', t.tokenFor(student))).status).toBe(403);

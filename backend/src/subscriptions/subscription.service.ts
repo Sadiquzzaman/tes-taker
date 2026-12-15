@@ -70,6 +70,16 @@ import { ActiveStatusEnum } from 'src/common/enums/active-status.enum';
 /** Error code when someone other than the owner or an admin asks for a feature (FND-08). */
 export const FEATURE_REQUEST_NOT_ALLOWED = 'FEATURE_REQUEST_NOT_ALLOWED';
 
+/** A workspace's own feature request, as its owner or admin sees it (mobile-api #373). */
+export interface MyFeatureRequest {
+  feature_key: string;
+  status: 'PENDING' | 'GRANTED' | 'REJECTED' | 'CLOSED';
+  note: string | null;
+  decision_note: string | null;
+  created_at: Date;
+  handled_at: Date | null;
+}
+
 @Injectable()
 export class SubscriptionService implements OnModuleInit {
   private readonly logger = new Logger(SubscriptionService.name);
@@ -956,13 +966,7 @@ export class SubscriptionService implements OnModuleInit {
 
   /** "Request this feature" for the current workspace; an open request for the same feature is reused. */
   async createFeatureRequest(dto: CreateFeatureRequestDto, jwtPayload: JwtPayloadInterface): Promise<FeatureRequestEntity> {
-    const organizationId = TenantContext.requireOrganizationId();
-    // Only those who manage the workspace's plan ask for features: its owner (a solo teacher in their
-    // own workspace) or an admin. Students, teachers and assistants are refused.
-    const tenant = TenantContext.current();
-    if (!tenant || tenant.viaEnrolment || ![OrganizationMemberRoleEnum.OWNER, OrganizationMemberRoleEnum.ADMIN].includes(tenant.memberRole)) {
-      throw new ForbiddenException({ message: "Only the workspace's owner or an admin can request features", code: FEATURE_REQUEST_NOT_ALLOWED });
-    }
+    const organizationId = this.requesterWorkspace();
     if (!(ALL_FEATURE_KEYS as string[]).includes(dto.feature_key)) {
       throw new BadRequestException(`Unknown feature "${dto.feature_key}"`);
     }
@@ -988,6 +992,51 @@ export class SubscriptionService implements OnModuleInit {
       await this.notifyPlatformAdminsOfRequest(saved, jwtPayload, manager);
       return saved;
     });
+  }
+
+  /**
+   * The workspace's own requests (mobile-api #373): its latest request per feature, so the app and
+   * the web can show "Requested", "Not approved" with the reason, or nothing once it is on. A request
+   * closed by a platform admin is GRANTED while the feature is on for the workspace, and CLOSED when
+   * it was closed without switching it on (or the switch has since ended).
+   */
+  async myFeatureRequests(): Promise<MyFeatureRequest[]> {
+    const organizationId = this.requesterWorkspace();
+    const rows = (await this.featureRequestRepo.query(
+      `SELECT DISTINCT ON (feature_key) feature_key, status, note, decision_note, created_at, handled_at
+         FROM feature_requests WHERE organization_id = $1 ORDER BY feature_key, created_at DESC`,
+      [organizationId],
+    )) as { feature_key: string; status: FeatureRequestStatusEnum; note: string | null; decision_note: string | null; created_at: Date; handled_at: Date | null }[];
+    if (rows.length === 0) return [];
+    const { features } = await this.entitlementsService.getEntitlements(organizationId);
+    return rows.map((row) => ({
+      feature_key: row.feature_key,
+      status:
+        row.status === FeatureRequestStatusEnum.OPEN
+          ? 'PENDING'
+          : row.status === FeatureRequestStatusEnum.REJECTED
+            ? 'REJECTED'
+            : (features as Record<string, boolean | undefined>)[row.feature_key]
+              ? 'GRANTED'
+              : 'CLOSED',
+      note: row.note,
+      decision_note: row.decision_note,
+      created_at: row.created_at,
+      handled_at: row.handled_at,
+    }));
+  }
+
+  /**
+   * The workspace whose features the caller may ask about: only those who manage its plan, i.e. its
+   * owner (a solo teacher in their own workspace) or an admin. Students, teachers and assistants are refused.
+   */
+  private requesterWorkspace(): string {
+    const organizationId = TenantContext.requireOrganizationId();
+    const tenant = TenantContext.current();
+    if (!tenant || tenant.viaEnrolment || ![OrganizationMemberRoleEnum.OWNER, OrganizationMemberRoleEnum.ADMIN].includes(tenant.memberRole)) {
+      throw new ForbiddenException({ message: "Only the workspace's owner or an admin can request features", code: FEATURE_REQUEST_NOT_ALLOWED });
+    }
+    return organizationId;
   }
 
   /** Tells every active platform admin (in-app and email) about a new feature request, in their language. */
