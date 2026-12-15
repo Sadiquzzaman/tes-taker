@@ -157,6 +157,20 @@ const IELTS_CENTRE: SeedSchool = {
   ieltsCentre: true,
 };
 
+/**
+ * Throwaway accounts for testing account deletion on beta (mobile-api #374): a student (the app's
+ * session enrols them in a Demo School class), a solo teacher, and the owner of a one-person school
+ * (deletion answers OWNER_MUST_TRANSFER for them). Deleting an account frees its email and phone,
+ * so running the seed again makes a fresh one.
+ */
+const DELETE_TEST_SCHOOL: SeedSchool = {
+  name: 'Delete Test School',
+  staff: [{ phone: '01111111163', fullName: 'Delete Test Owner', email: 'delete.test3@yopmail.com', role: OrganizationMemberRoleEnum.OWNER }],
+  students: [{ phone: '01111111161', fullName: 'Delete Test Student', email: 'delete.test1@yopmail.com' }],
+  soloTeachers: [{ phone: '01111111162', fullName: 'Delete Test Teacher', email: 'delete.test2@yopmail.com' }],
+  features: [],
+};
+
 /** A platform admin account for testing the admin pages on beta. */
 const TEST_PLATFORM_ADMIN: SeedPerson = { phone: '01111139999', fullName: 'Test Platform Admin', email: 'test.platform@yopmail.com' };
 
@@ -300,6 +314,8 @@ export class TestUsersSeedService {
     this.logger.log(`Sunrise school: created ${sunrise.users} users, ${sunrise.members} memberships, ${sunrise.features} feature switches.`);
     const ielts = await this.seedSchool(IELTS_CENTRE, hashedPassword);
     this.logger.log(`IELTS centre: created ${ielts.users} users, ${ielts.members} memberships, ${ielts.features} feature switches.`);
+    const throwaway = await this.seedSchool(DELETE_TEST_SCHOOL, hashedPassword);
+    this.logger.log(`Delete test accounts: created ${throwaway.users} users, ${throwaway.members} memberships.`);
     const admin = await this.userOf(TEST_PLATFORM_ADMIN, RolesEnum.ADMIN, false, hashedPassword);
     this.logger.log(`Test platform admin: ${admin.created ? 'created' : 'already present'}.`);
     this.logger.log(
