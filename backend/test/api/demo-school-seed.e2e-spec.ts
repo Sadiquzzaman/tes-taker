@@ -69,6 +69,13 @@ describe('demo school seed', () => {
     const centreOverrides = await t.dataSource.getRepository(FeatureOverrideEntity).find({ where: { organization_id: centre.id } });
     expect(centreOverrides.map((o) => o.key).sort()).toEqual(['homework', 'ielts', 'integrity']);
     expect(await t.dataSource.getRepository(OrganizationEntity).countBy({ name: 'Bright Path IELTS' })).toBe(1);
+    // Throwaway accounts for testing account deletion (mobile-api #374).
+    const throwaway = await t.dataSource.getRepository(OrganizationEntity).findOneByOrFail({ name: 'Delete Test School' });
+    const throwawayMembers = await t.dataSource.getRepository(OrganizationMemberEntity).find({ where: { organization_id: throwaway.id }, relations: ['user'] });
+    expect(throwawayMembers.map((m) => [m.user.email, m.role])).toEqual([['delete.test3@yopmail.com', 'OWNER']]);
+    expect(await users.count({ where: { email: 'delete.test1@yopmail.com', role: 'STUDENT' as UserEntity['role'] } })).toBe(1);
+    expect((await users.findOneByOrFail({ email: 'delete.test2@yopmail.com' })).personal_teacher_enabled).toBe(true);
+    expect(await t.dataSource.getRepository(OrganizationEntity).countBy({ name: 'Delete Test School' })).toBe(1);
     // Both seeded schools are on Pro, once, like every school.
     const plans = await t.dataSource.query(
       `SELECT o.name, p.slug, count(*)::int AS n FROM account_subscriptions s JOIN organizations o ON o.id = s.organization_id JOIN subscription_plans p ON p.id = s.plan_id

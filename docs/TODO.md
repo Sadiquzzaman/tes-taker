@@ -112,4 +112,5 @@ Out-of-scope items noted during other tasks. One line each, with the reason.
   - fee totals on the owner dashboard;
   - automatic monthly reminders;
   - the organisation's time zone for "today" on the web (uses Asia/Dhaka like the rest).
+- Test seed: `seedIfEnabled` writes the test password into the log ("Password for seeded accounts: …"); drop it from the log line (found 15 Dec 2026 while adding the delete test accounts, mobile-api #374).
 - IELTS courses: make an ended course read-only (close its session on a daily job) and refuse the academic-only routes (sessions, subjects, assignments) in IELTS workspaces (P12-04/05).
