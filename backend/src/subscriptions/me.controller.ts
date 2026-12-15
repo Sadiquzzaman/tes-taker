@@ -32,6 +32,17 @@ export class MeController {
     return { message: 'Entitlements retrieved successfully', payload };
   }
 
+  @Get('feature-requests')
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: "The current workspace's latest request per feature (owners and admins)",
+    description: 'status PENDING, GRANTED (closed and the feature is on), REJECTED (with decision_note) or CLOSED (closed without switching it on). 403 FEATURE_REQUEST_NOT_ALLOWED for others.',
+  })
+  @UseGuards(AuthGuard('jwt'), OrganizationContextGuard)
+  async myFeatureRequests() {
+    return { message: 'Feature requests retrieved successfully', payload: await this.subscriptionService.myFeatureRequests() };
+  }
+
   @Post('feature-requests')
   @ApiBearerAuth('jwt')
   @ApiOperation({ summary: '"Request this feature" for the current workspace (FND-08)' })

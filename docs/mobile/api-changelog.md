@@ -2,6 +2,16 @@
 
 Newest first. Each entry: the date it reached beta, the PR, what changed, and what the app should do. Only additions; nothing here removes or renames a field (see [api.md](api.md) §10).
 
+## 2026-12-15 — your feature requests (issue #373)
+
+- **New `GET /me/feature-requests`:** the current workspace's latest request per feature, for owners and admins (others get 403 `FEATURE_REQUEST_NOT_ALLOWED`, as for `POST`). Each item is `{ feature_key, status, note, decision_note, created_at, handled_at }`.
+- **`status` is one of:**
+  - `PENDING`;
+  - `REJECTED`, with `decision_note` as the reason;
+  - `GRANTED`, closed while the feature is on;
+  - `CLOSED`, closed without switching it on, or the switch has since ended.
+- **After a rejection,** a new `POST` makes the newest request count again.
+
 ## 2026-11-24 — account deletion (issue #358)
 
 - New `GET /me/account-deletion`, `POST /me/account-deletion/otp` and `POST /me/account-deletion`. See [api.md](api.md) §3.7 for the answers and codes.
