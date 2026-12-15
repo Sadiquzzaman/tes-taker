@@ -268,6 +268,7 @@ All jobs run in the worker on BullMQ.
 - **Feature requests** can also be rejected (`PATCH /subscriptions/admin/feature-requests/:id/reject`, optional reason): status `REJECTED`, with `decision_note` and `handled_by`. The requester hears the outcome in-app only (`feature_request.granted` / `feature_request.rejected`).
 - **Admin → Organisations → Plan & features** starts with *Optional features*: each with On, Off or Requested (who asked, when, their note), an instant switch, and Approve/Reject for open requests. `GET …/entitlements` adds `optional_features`, `optional_features_off` and `pending_requests`.
 - **Approving a registration** offers ticks to switch optional features on at once.
+- **Requesters see their requests** (mobile-api #373, 15 Dec 2026): `GET /me/feature-requests` returns the workspace's latest request per feature: PENDING, GRANTED (closed while the feature is on), REJECTED with `decision_note`, or CLOSED. It is for owners and admins only, like `POST`. More features shows Requested, or Not approved with the reason and Request again.
 
 
 ### 8.4 Real-time

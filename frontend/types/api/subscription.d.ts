@@ -69,6 +69,16 @@ type AdminOrganizationEntitlements = {
 
 type FeatureRequestStatus = "OPEN" | "HANDLED" | "REJECTED";
 
+/** `GET /me/feature-requests` (mobile-api #373): the workspace's latest request per feature. */
+type MyFeatureRequest = {
+  feature_key: string;
+  status: "PENDING" | "GRANTED" | "REJECTED" | "CLOSED";
+  note: string | null;
+  decision_note: string | null;
+  created_at: string;
+  handled_at: string | null;
+};
+
 /** "Request this feature" (FND-08), as listed for platform admins. */
 type FeatureRequestItem = {
   id: string;

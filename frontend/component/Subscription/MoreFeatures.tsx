@@ -16,6 +16,8 @@ import useFeatureNames from "./useFeatureNames";
  * "More features" (FND-08): every plan feature with a short description, what the current workspace
  * has, and for locked ones "Request this feature" (stored for the platform admin). Only the
  * workspace's owner or an admin (a solo teacher in their own) sees it; they can also upgrade here.
+ * Their requests come from the server (mobile-api #373): "Requested" while open, "Not approved" with
+ * the reason and "Request again" after a rejection.
  */
 const MoreFeatures = () => {
   const t = useTranslations("features.page");
@@ -30,7 +32,7 @@ const MoreFeatures = () => {
   const [requesting, setRequesting] = useState<CatalogFeature | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
-  const [requested, setRequested] = useState<Set<string>>(() => new Set());
+  const [mine, setMine] = useState<Map<string, MyFeatureRequest>>(() => new Map());
 
   const loadCatalog = useCallback(async () => {
     setCatalogFailed(false);
@@ -46,6 +48,22 @@ const MoreFeatures = () => {
     void loadCatalog();
   }, [loadCatalog]);
 
+  // The workspace's own requests; the page still works without them.
+  useEffect(() => {
+    if (!canManageBilling) return;
+    let live = true;
+    axiosReq
+      .get<{ payload: MyFeatureRequest[] }>(`${baseUrl}/me/feature-requests`)
+      .then((res) => {
+        const payload = res.data?.payload;
+        if (live && Array.isArray(payload)) setMine(new Map(payload.map((request) => [request.feature_key, request])));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [baseUrl, canManageBilling]);
+
   const groups = useMemo(() => {
     const byGroup = new Map<string, CatalogFeature[]>();
     for (const feature of catalog?.features ?? []) {
@@ -59,7 +77,16 @@ const MoreFeatures = () => {
     setSending(true);
     try {
       await axiosReq.post(`${baseUrl}/me/feature-requests`, { feature_key: requesting.key, note: note.trim() || undefined });
-      setRequested((prev) => new Set(prev).add(requesting.key));
+      setMine((prev) =>
+        new Map(prev).set(requesting.key, {
+          feature_key: requesting.key,
+          status: "PENDING",
+          note: note.trim() || null,
+          decision_note: null,
+          created_at: new Date().toISOString(),
+          handled_at: null,
+        }),
+      );
       triggerToast({
         title: t("sentTitle"),
         description: t("sent", { name: featureName(requesting.key, requesting.label) }),
@@ -122,6 +149,7 @@ const MoreFeatures = () => {
           <ul className="flex flex-col divide-y divide-border">
             {features.map((feature) => {
               const included = Boolean(entitlements?.features?.[feature.key]);
+              const request = mine.get(feature.key);
               const name = featureName(feature.key, feature.label);
               const description = featureDescription(feature.key, feature.description);
               return (
@@ -129,15 +157,18 @@ const MoreFeatures = () => {
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="text-body font-medium text-ink">{name}</p>
                     {description ? <p className="text-body-sm text-ink-muted">{description}</p> : null}
+                    {!included && request?.status === "REJECTED" && request.decision_note ? (
+                      <p className="text-body-sm text-danger">{t("rejectedReason", { reason: request.decision_note })}</p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {included ? (
                       <Badge tone="success">{t("included")}</Badge>
-                    ) : requested.has(feature.key) ? (
+                    ) : request?.status === "PENDING" ? (
                       <Badge tone="info">{t("requested")}</Badge>
                     ) : (
                       <>
-                        <Badge>{t("locked")}</Badge>
+                        {request?.status === "REJECTED" ? <Badge tone="danger">{t("rejected")}</Badge> : <Badge>{t("locked")}</Badge>}
                         <Button
                           size="sm"
                           variant="secondary"
@@ -147,7 +178,7 @@ const MoreFeatures = () => {
                             setRequesting(feature);
                           }}
                         >
-                          {t("request")}
+                          {request?.status === "REJECTED" ? t("requestAgain") : t("request")}
                         </Button>
                       </>
                     )}

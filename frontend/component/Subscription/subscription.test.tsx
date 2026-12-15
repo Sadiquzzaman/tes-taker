@@ -168,6 +168,31 @@ describe("More features (FND-08)", () => {
     expect(screen.queryByRole("button", { name: "Request Passage questions" })).toBeNull();
   });
 
+  it("shows a pending request as Requested, and a rejected one with the reason and Request again (mobile-api #373)", async () => {
+    const mine: MyFeatureRequest[] = [
+      { feature_key: "allow_model_tests", status: "PENDING", note: null, decision_note: null, created_at: "2026-12-10T10:00:00Z", handled_at: null },
+      { feature_key: "allow_passage_questions", status: "REJECTED", note: null, decision_note: "Comes with Premium.", created_at: "2026-12-09T10:00:00Z", handled_at: "2026-12-10T10:00:00Z" },
+    ];
+    get.mockImplementation((url: string) => Promise.resolve({ data: { payload: url.endsWith("/me/feature-requests") ? mine : catalog } }));
+    post.mockResolvedValue({ data: { payload: { id: "r2" } } });
+    renderApp(
+      <EntitlementsContext.Provider value={entitlementsState({})}>
+        <MoreFeatures />
+      </EntitlementsContext.Provider>,
+    );
+    expect(await screen.findByText("Requested")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Request Model tests" })).toBeNull();
+    expect(screen.getByText("Not approved: Comes with Premium.")).toBeTruthy();
+    const again = screen.getByRole("button", { name: "Request Passage questions" });
+    expect(again.textContent).toBe("Request again");
+
+    fireEvent.click(again);
+    fireEvent.click(await screen.findByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.stringMatching(/\/me\/feature-requests$/), { feature_key: "allow_passage_questions", note: undefined }));
+    await waitFor(() => expect(screen.getAllByText("Requested")).toHaveLength(2));
+    expect(screen.queryByText("Not approved: Comes with Premium.")).toBeNull();
+  });
+
   it("shows students, teachers and assistants who to ask instead of the features (found on beta)", async () => {
     billingAccess = { role: "TEACHER", canManageBilling: false };
     get.mockResolvedValue({ data: { payload: catalog } });

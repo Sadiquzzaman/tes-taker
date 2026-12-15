@@ -25,9 +25,25 @@ type Item = {
 };
 type Feed = { from: string; to: string; time_zone: string; items: Item[]; workspaces?: { key: string; label: string }[] };
 
-// Saturday 5 December 2026 to Friday 11 December (Dhaka, UTC+6).
-const FROM = '2026-12-05';
-const TO = '2026-12-11';
+// Saturday 5 December 2026 to Friday 11 December (Dhaka, UTC+6), moved ahead (below).
+/**
+ * The tests were written for the week of Saturday 5 Dec 2026. The feed refuses holidays in the past,
+ * so every date is moved by whole weeks to a week at least two weeks ahead of the real date (same
+ * weekdays and times); a fixed week broke once the real calendar passed it (Dec 2026).
+ */
+const SHIFT_DAYS = (() => {
+  const base = Date.UTC(2026, 11, 5);
+  const ahead = Date.now() + 14 * 86_400_000;
+  return ahead <= base ? 0 : Math.ceil((ahead - base) / (7 * 86_400_000)) * 7;
+})();
+/** Moves every YYYY-MM-DD in a string by SHIFT_DAYS. */
+const D = (text: string) =>
+  text.replace(/(\d{4})-(\d{2})-(\d{2})/g, (_match, y: string, m: string, d: string) =>
+    new Date(Date.UTC(Number(y), Number(m) - 1, Number(d) + SHIFT_DAYS)).toISOString().slice(0, 10),
+  );
+
+const FROM = D('2026-12-05');
+const TO = D('2026-12-11');
 
 /**
  * The person's calendar (P5-05 part 2, CAL-07): their classes from the routine, events, exams and
@@ -103,12 +119,12 @@ describe('calendar feed API', () => {
 
   it("puts a person's classes, events, exams and holidays in one list", async () => {
     const s = await school();
-    expect((await call('POST', '/holidays', s.ownerToken, { date_from: '2026-12-08', name: 'Founders day' })).status).toBe(201);
+    expect((await call('POST', '/holidays', s.ownerToken, { date_from: D('2026-12-08'), name: 'Founders day' })).status).toBe(201);
     const event = await call<{ id: string }>('POST', '/events', s.ownerToken, {
       type: 'ACTIVITY',
       title: 'Sports day',
-      starts_at: '2026-12-06T03:00:00.000Z',
-      ends_at: '2026-12-06T09:00:00.000Z',
+      starts_at: D('2026-12-06T03:00:00.000Z'),
+      ends_at: D('2026-12-06T09:00:00.000Z'),
       whole_org: true,
     });
     expect(event.status).toBe(201);
@@ -116,8 +132,8 @@ describe('calendar feed API', () => {
       organization_id: s.organization.id,
       class_id: s.classId,
       test_name: 'Unit test 1',
-      exam_start_time: new Date('2026-12-07T04:00:00.000Z'),
-      exam_end_time: new Date('2026-12-07T05:00:00.000Z'),
+      exam_start_time: new Date(D('2026-12-07T04:00:00.000Z')),
+      exam_end_time: new Date(D('2026-12-07T05:00:00.000Z')),
     });
 
     const student = await feed(s.mituToken);
@@ -125,9 +141,9 @@ describe('calendar feed API', () => {
     expect(student.body.payload.time_zone).toBe('Asia/Dhaka');
     const items = student.body.payload.items;
     expect(items.find((item) => item.kind === 'CLASS')).toMatchObject({
-      id: `${s.slotId}:2026-12-05`,
-      date: '2026-12-05',
-      starts_at: '2026-12-05T04:00:00.000Z',
+      id: D(`${s.slotId}:2026-12-05`),
+      date: D('2026-12-05'),
+      starts_at: D('2026-12-05T04:00:00.000Z'),
       title: 'Class 6 A',
       subject: 'Math',
       room: 'Room 201',
@@ -137,7 +153,7 @@ describe('calendar feed API', () => {
     expect(items.filter((item) => item.kind === 'CLASS')).toHaveLength(1);
     expect(items.find((item) => item.kind === 'EVENT')).toMatchObject({ id: event.body.payload.id, title: 'Sports day' });
     expect(items.find((item) => item.kind === 'EXAM')).toMatchObject({ id: exam.id, title: 'Unit test 1' });
-    expect(items.find((item) => item.kind === 'HOLIDAY' && item.reason === 'HOLIDAY')).toMatchObject({ date: '2026-12-08', title: 'Founders day' });
+    expect(items.find((item) => item.kind === 'HOLIDAY' && item.reason === 'HOLIDAY')).toMatchObject({ date: D('2026-12-08'), title: 'Founders day' });
     // Sorted by date: the class (Saturday) comes before the event (Sunday) and the exam (Monday).
     const order = items.filter((item) => item.kind !== 'HOLIDAY').map((item) => item.kind);
     expect(order).toEqual(['CLASS', 'EVENT', 'EXAM']);
@@ -148,7 +164,7 @@ describe('calendar feed API', () => {
     expect(teacher.some((item) => item.kind === 'EXAM')).toBe(false);
     expect((await feed(s.ownerToken)).body.payload.items.some((item) => item.kind === 'EXAM' && item.id === exam.id)).toBe(true);
 
-    const tooLong = await feed(s.mituToken, '2026-12-01', '2027-02-15');
+    const tooLong = await feed(s.mituToken, D('2026-12-01'), D('2027-02-15'));
     expect([tooLong.status, tooLong.body.code]).toEqual([400, 'CALENDAR_RANGE_INVALID']);
   });
 
@@ -160,7 +176,7 @@ describe('calendar feed API', () => {
       instructions: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Do 1 to 10.' }] }] },
       submission_type: 'FILE',
       total_marks: 10,
-      due_at: '2026-12-09T12:00:00.000Z',
+      due_at: D('2026-12-09T12:00:00.000Z'),
       offering_ids: [s.offering],
     });
     expect(homework.status).toBe(201);
@@ -169,8 +185,8 @@ describe('calendar feed API', () => {
     const lesson = await call<{ id: string }>('POST', '/events', s.rinaToken, {
       type: 'ACTIVITY',
       title: 'Science fair practice',
-      starts_at: '2026-12-07T08:00:00.000Z',
-      ends_at: '2026-12-07T09:00:00.000Z',
+      starts_at: D('2026-12-07T08:00:00.000Z'),
+      ends_at: D('2026-12-07T09:00:00.000Z'),
       section_ids: [s.sectionId],
     });
     expect(lesson.status).toBe(201);
@@ -184,8 +200,8 @@ describe('calendar feed API', () => {
     const meeting = await call<{ id: string }>('POST', '/events', secondToken, {
       type: 'MEETING',
       title: 'Staff meeting',
-      starts_at: '2026-12-10T10:00:00.000Z',
-      ends_at: '2026-12-10T11:00:00.000Z',
+      starts_at: D('2026-12-10T10:00:00.000Z'),
+      ends_at: D('2026-12-10T11:00:00.000Z'),
       whole_org: true,
     });
     expect(meeting.status).toBe(201);
@@ -207,7 +223,7 @@ describe('calendar feed API', () => {
       subject: 'Math',
       sections: ['Class 6 A'],
       handed_in: null,
-      starts_at: '2026-12-09T12:00:00.000Z',
+      starts_at: D('2026-12-09T12:00:00.000Z'),
     });
     // Sorted by time across workspaces: the meeting (Thursday) is last.
     expect(items.filter((item) => item.kind !== 'HOLIDAY').map((item) => item.title)).toEqual(['Class 6 A', 'Science fair practice', 'Chapter 3', 'Staff meeting']);
@@ -221,7 +237,7 @@ describe('calendar feed API', () => {
     const events = await call<{ id: string }[]>('GET', `/events?from=${FROM}&to=${TO}`, s.ownerToken);
     expect(events.body.payload.some((event) => event.id === lesson.body.payload.id)).toBe(true);
 
-    const tooLong = await call('GET', '/calendar/me?from=2026-12-01&to=2027-02-15', t.tokenFor(s.rina));
+    const tooLong = await call('GET', D('/calendar/me?from=2026-12-01&to=2027-02-15'), t.tokenFor(s.rina));
     expect(tooLong.status).toBe(400);
   });
 
@@ -238,7 +254,7 @@ describe('calendar feed API', () => {
     expect(ics.status).toBe(200);
     const text = ics.body;
     expect(text).toContain('BEGIN:VCALENDAR');
-    expect(text).toContain(`UID:class-${s.slotId}-2026-12-05@instructor`);
+    expect(text).toContain(D(`UID:class-${s.slotId}-2026-12-05@instructor`));
     expect(text).toContain('SUMMARY:Math — Class 6 A');
     expect(text).toContain('LOCATION:Room 201');
     expect(text).toContain('DTSTART:20261205T040000Z');
@@ -262,7 +278,7 @@ describe('calendar feed API', () => {
     expect((await override(second.id, 'calendar', true)).status).toBe(200);
     await make.member(second, s.rina, OrganizationMemberRoleEnum.TEACHER);
     const secondToken = t.tokenFor(secondOwner, { session_mode: 'organization', context_type: 'organization', organization_id: second.id, member_role: OrganizationMemberRoleEnum.OWNER });
-    const meeting = await call<{ id: string }>('POST', '/events', secondToken, { type: 'MEETING', title: 'Staff meeting', starts_at: '2026-12-10T10:00:00.000Z', ends_at: '2026-12-10T11:00:00.000Z', whole_org: true });
+    const meeting = await call<{ id: string }>('POST', '/events', secondToken, { type: 'MEETING', title: 'Staff meeting', starts_at: D('2026-12-10T10:00:00.000Z'), ends_at: D('2026-12-10T11:00:00.000Z'), whole_org: true });
     expect(meeting.status).toBe(201);
 
     // No workspace needs to be chosen.
@@ -275,7 +291,7 @@ describe('calendar feed API', () => {
     expect((await call<{ active: boolean }>('GET', '/calendar/ical-link', s.rinaToken)).body.payload.active).toBe(false);
 
     const text = (await t.api.request<string>('GET', made.body.payload.path)).body;
-    expect(text).toContain(`UID:class-${s.slotId}-2026-12-05@instructor`);
+    expect(text).toContain(D(`UID:class-${s.slotId}-2026-12-05@instructor`));
     expect(text).toContain(`UID:event-${meeting.body.payload.id}@instructor`);
 
     // Without the calendar in any workspace the link shows nothing; turned off, it stops.
