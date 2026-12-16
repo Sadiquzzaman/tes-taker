@@ -124,6 +124,13 @@ describe("report cards page (PRF-09)", () => {
     expect(screen.getByText("2 SMS on their way to guardians.")).toBeTruthy();
   });
 
+  it("lists only sections whose every subject the teacher sees, and explains who makes cards", async () => {
+    get.mockImplementation((url: string) => (url.endsWith("/scores/sections") ? ok({ session: { id: "s1", name: "2026", closed: false }, terms: [], sections: [] }) : Promise.reject(new Error(url))));
+    renderApp(<ReportCardsPage />);
+    expect(await screen.findByText(/Report cards hold every subject/)).toBeTruthy();
+    expect(get).toHaveBeenCalledWith(expect.stringMatching(/\/scores\/sections$/), { params: { full: "true" } });
+  });
+
   it("leaves the principal's remark to owners and admins", async () => {
     memberRole = "TEACHER";
     get.mockImplementation((url: string) =>

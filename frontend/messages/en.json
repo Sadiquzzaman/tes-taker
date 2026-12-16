@@ -4316,7 +4316,8 @@
       "withdraw": "Withdraw",
       "withdrawTitle": "Withdraw this homework?",
       "withdrawDetail": "Students will no longer see it. It is kept, with everything about it, for staff.",
-      "plagiarism": "Plagiarism check"
+      "plagiarism": "Plagiarism check",
+      "viewOnly": "View only: only this subject's teachers can change it, mark it or publish its scores."
     },
     "editor": {
       "newTitle": "New homework",
@@ -4900,7 +4901,8 @@
       "RESULTS_RATING_INVALID": "Ratings are 1 to 5, for today or an earlier day.",
       "RESULTS_REMARK_NEEDS_RATING": "Give at least one rating with a remark.",
       "RESULTS_STUDENT_NOT_IN_CLASS": "A student no longer takes this subject class. Reload and try again."
-    }
+    },
+    "viewOnly": "view only"
   },
   "performance": {
     "title": "Performance",
@@ -4996,14 +4998,15 @@
     "bySection": "By [[section]]",
     "bySubject": "By subject",
     "open": "Open",
-    "openSection": "Open {section}"
+    "openSection": "Open {section}",
+    "ownSubjectsNote": "You see only the subjects you teach here. The class teacher sees the whole [[section]], with the overall score and position."
   },
   "reportCards": {
     "title": "Report cards",
     "intro": "Write each student's remarks, make the cards and print them. A card keeps the scores it was made with; make it again after a change.",
     "loadFailed": "Couldn't load the report cards.",
     "noSections": "No [[sections]] to show",
-    "noSectionsHint": "You see the [[sections]] you teach or look after.",
+    "noSectionsHint": "You see the [[sections]] you are class teacher of. Report cards hold every subject, so they are made by class teachers, owners and admins.",
     "section": "[[Section]]",
     "term": "Term",
     "wholeSession": "Whole session",
@@ -6065,7 +6068,8 @@
     "mediumFrom": "Medium from (%)",
     "minWords": "Fewest words checked",
     "save": "Save",
-    "settingsSaved": "Settings saved"
+    "settingsSaved": "Settings saved",
+    "viewOnly": "View only: this subject's teachers review these results."
   },
   "ieltsCourses": {
     "title": "Courses",

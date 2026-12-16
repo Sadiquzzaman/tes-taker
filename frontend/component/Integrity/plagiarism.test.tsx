@@ -76,6 +76,15 @@ describe("Plagiarism checks (PLG-01–03)", () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith(expect.stringMatching(/\/integrity\/matches\/m1\/review$/), { decision: "COPIED", note: "Same essay." }));
   });
 
+  it("shows a class teacher the decision without letting them review another subject's homework", async () => {
+    get.mockImplementation(() => ok({ ...match, review_decision: "COPIED", review_note: "Same essay.", can_review: false }));
+    renderApp(<MatchReview matchId="m1" />);
+    expect(await screen.findByText("View only: this subject's teachers review these results.")).toBeTruthy();
+    expect(screen.getByText("Same essay.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save review" })).toBeNull();
+    expect(screen.queryByLabelText("Note")).toBeNull();
+  });
+
   it("saves the thresholds", async () => {
     renderApp(<PlagiarismSettings />);
     fireEvent.change(await screen.findByLabelText("High from (%)"), { target: { value: "50" } });

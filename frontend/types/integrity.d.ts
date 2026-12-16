@@ -46,4 +46,6 @@ interface SimilarityMatchView {
   review_note: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
+  /** False for a class teacher looking at another subject's homework. */
+  can_review?: boolean;
 }

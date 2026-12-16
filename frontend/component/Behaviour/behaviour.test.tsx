@@ -109,6 +109,20 @@ describe("behaviour ratings (PRF-04)", () => {
     expect(within(await screen.findByLabelText("Mitu Das-এর শৃঙ্খলা")).getByRole("option", { name: "৫" })).toBeTruthy();
   });
 
+  it("lets a class teacher pick the section's other subjects to look at, marked view only", async () => {
+    get.mockImplementation((url: string, config?: { params?: Record<string, string> }) =>
+      url.endsWith("/subject-classes")
+        ? ok(subjectClasses.map((item) => ({ ...item, can_edit: item.offering_id === "o1" })))
+        : url.endsWith("/behaviour/criteria")
+          ? ok(criteria)
+          : ok(grid({ can_edit: config?.params?.offering_id === "o1" })),
+    );
+    renderApp(<BehaviourPage />);
+    expect(await screen.findByRole("option", { name: "English · Class 6 A (view only)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Math · Class 6 A" })).toBeTruthy();
+    expect(get).toHaveBeenCalledWith(expect.stringMatching(/\/offline-exams\/subject-classes$/), { params: { scope: "visible" } });
+  });
+
   it("is read-only when the session is closed", async () => {
     answer(() => grid({ can_edit: false }));
     renderApp(<BehaviourPage />);
