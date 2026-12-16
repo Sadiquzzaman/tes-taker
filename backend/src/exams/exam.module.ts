@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ExamReadAccessService } from './exam-read-access.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ExamQuestionEntity } from './entities/exam-question.entity';
 import { ExamQuestionSectionEntity } from './entities/exam-question-section.entity';
@@ -66,7 +67,7 @@ import { ExamAttemptReviewEntity } from './entities/exam-attempt-review.entity';
     AcademicsModule,
   ],
   controllers: [ExamController, StudentExamController, ExamGradingController, OfflineExamsController],
-  providers: [ExamService, StudentExamService, ExamPaperCacheService, OfflineExamsService, ExamResultsReadService, ProctoringEventsService, ExamIntegrityService],
-  exports: [ExamService, StudentExamService, ExamPaperCacheService, OfflineExamsService, ExamResultsReadService, ProctoringEventsService, ExamIntegrityService],
+  providers: [ExamService, ExamReadAccessService, StudentExamService, ExamPaperCacheService, OfflineExamsService, ExamResultsReadService, ProctoringEventsService, ExamIntegrityService],
+  exports: [ExamService, ExamReadAccessService, StudentExamService, ExamPaperCacheService, OfflineExamsService, ExamResultsReadService, ProctoringEventsService, ExamIntegrityService],
 })
 export class ExamModule {}
