@@ -61,7 +61,10 @@ describe('scores API', () => {
 
   const call = <T>(method: string, path: string, token: string, body?: unknown) => t.api.request<Body<T>>(method, path, { token, body });
 
-  /** Class 6 A: Math (Rina) and English (Karim), Mitu and Rafi, with marks in all four parts. */
+  /**
+   * Class 6 A: Math (Rina, also the section's class teacher, so she sees every subject) and
+   * English (Karim, who sees only English), Mitu and Rafi, with marks in all four parts.
+   */
   const school = async ({ performanceOn = true } = {}) => {
     const owner = await make.teacher({ personal_teacher_enabled: false });
     const organization = await make.organization(owner);
@@ -88,6 +91,7 @@ describe('scores API', () => {
     for (const teacher of [rina, karim, lina]) await make.member(organization, teacher, OrganizationMemberRoleEnum.TEACHER);
     await call('PUT', `/offerings/${mathOffering}/teachers`, ownerToken, { teacher_ids: [rina.id] });
     await call('PUT', `/offerings/${englishOffering}/teachers`, ownerToken, { teacher_ids: [karim.id] });
+    await t.dataSource.query(`UPDATE sections SET class_teacher_id = $2 WHERE id = $1`, [section.id, rina.id]);
     const session = await t.dataSource.getRepository(AcademicSessionEntity).findOneByOrFail({ id: section.session_id });
     const rinaToken = token(rina, OrganizationMemberRoleEnum.TEACHER);
     const karimToken = token(karim, OrganizationMemberRoleEnum.TEACHER);
@@ -417,6 +421,53 @@ describe('scores API', () => {
     // Math: Mitu 90.5, Rafi 0.5×30 + 0.2×0 + 0.2×70 + 0.1×40 = 33.
     expect(res.body.payload.subjects.find((x) => x.subject.name === 'Math')).toEqual({ subject: expect.objectContaining({ name: 'Math' }), average_pct: 61.75, sections: 1 });
     for (const token of [s.rinaToken, s.mituToken]) expect((await call('GET', '/scores/overview', token)).status).toBe(403);
+  });
+
+  it('shows a subject teacher only their subjects: no overall score, grade, position or at-risk, and no report cards', async () => {
+    const s = await school();
+    const sheet = await call<Scores & { subjects: { name: string }[]; exams: { name: string }[]; view: string }>('GET', `/scores/sections/${s.sectionId}?term_id=${s.term.id}`, s.karimToken);
+    expect(sheet.status).toBe(200);
+    expect(sheet.body.payload.view).toBe('OWN_SUBJECTS');
+    expect(sheet.body.payload.subjects.map((x) => x.name)).toEqual(['English']);
+    expect(sheet.body.payload.exams.map((e) => e.name)).toEqual(['English class test']);
+    const mitu = sheet.body.payload.students.find((x) => x.student.id === s.mitu.id)!;
+    expect(mitu.subjects.map((x) => [x.subject.name, x.exams_pct])).toEqual([['English', 70]]);
+    expect(mitu.overall).toMatchObject({ score_pct: null, grade: null, exams_pct: null, homework_pct: null, behaviour_pct: null, attendance_pct: 95 });
+    expect([mitu.position, mitu.at_risk, mitu.missing_homework]).toEqual([null, [], 0]);
+    // Rafi is at risk on attendance and missed Math homework: neither shows to the English teacher.
+    expect(sheet.body.payload.students.find((x) => x.student.id === s.rafi.id)!.at_risk).toEqual([]);
+
+    const page = await call<Performance & { view: string }>('GET', `/scores/students/${s.mitu.id}?term_id=${s.term.id}`, s.karimToken);
+    expect(page.status).toBe(200);
+    expect(page.body.payload).toMatchObject({ view: 'OWN_SUBJECTS', position: null, at_risk: [], trend: [], overall: { score_pct: null, attendance_pct: 95 } });
+    expect(page.body.payload.subjects.map((x) => x.subject.name)).toEqual(['English']);
+    expect(page.body.payload.exams.map((e) => e.name)).toEqual(['English class test']);
+    expect(page.body.payload.homework_items).toEqual([]);
+
+    // Report cards hold every subject: the class teacher and managers only.
+    const cards = `/report-cards?section_id=${s.sectionId}&term_id=${s.term.id}`;
+    expect((await call('GET', cards, s.karimToken)).status).toBe(404);
+    expect((await call('POST', '/report-cards/generate', s.karimToken, { section_id: s.sectionId, term_id: s.term.id, locale: 'en', rows: [{ student_id: s.mitu.id }] })).status).toBe(404);
+    expect((await call('GET', `/report-cards/print?section_id=${s.sectionId}&term_id=${s.term.id}`, s.karimToken)).status).toBe(404);
+    expect((await call('POST', '/report-cards/share', s.karimToken, { section_id: s.sectionId, term_id: s.term.id })).status).toBe(404);
+    expect((await call('GET', cards, s.rinaToken)).status).toBe(200);
+    // The report cards page lists only the sections whose every subject you see.
+    type Visible = { sections: { id: string }[] };
+    expect((await call<Visible>('GET', '/scores/sections?full=true', s.karimToken)).body.payload.sections).toEqual([]);
+    expect((await call<Visible>('GET', '/scores/sections', s.karimToken)).body.payload.sections.map((x) => x.id)).toEqual([s.sectionId]);
+    for (const token of [s.rinaToken, s.ownerToken]) expect((await call<Visible>('GET', '/scores/sections?full=true', token)).body.payload.sections.map((x) => x.id)).toEqual([s.sectionId]);
+    expect((await call<{ view: string }>('GET', `/scores/sections/${s.sectionId}`, s.rinaToken)).body.payload.view).toBe('FULL');
+    expect((await call<{ view: string }>('GET', `/scores/sections/${s.sectionId}`, s.ownerToken)).body.payload.view).toBe('FULL');
+  });
+
+  it('gives a class teacher only their own subjects while the school does not use class teachers', async () => {
+    const s = await school();
+    const off = await call('PATCH', `/organizations/${s.organization.id}/settings`, s.ownerToken, { class_teacher_enabled: false });
+    expect(off.status).toBe(200);
+    const sheet = (await call<Scores & { subjects: { name: string }[]; view: string }>('GET', `/scores/sections/${s.sectionId}`, s.rinaToken)).body.payload;
+    expect([sheet.view, sheet.subjects.map((x) => x.name)]).toEqual(['OWN_SUBJECTS', ['Math']]);
+    expect((await call('GET', `/report-cards?section_id=${s.sectionId}&term_id=${s.term.id}`, s.rinaToken)).status).toBe(404);
+    expect((await call('GET', `/report-cards?section_id=${s.sectionId}&term_id=${s.term.id}`, s.ownerToken)).status).toBe(200);
   });
 
   it("shows a section's scores to its staff only, needs the performance feature, and keeps schools apart", async () => {
