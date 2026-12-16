@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtPayloadInterface } from 'src/auth/interfaces/jwt-payload.interface';
 import { UserPayload } from 'src/common/decorators/user-payload.decorator';
 import { Tenant, TenantContext } from 'src/common/tenancy/tenant-context';
@@ -34,9 +34,13 @@ export class OfflineExamsController {
   }
 
   @Get('subject-classes')
-  @ApiOperation({ summary: 'Subject classes the caller may add paper exams to, with their terms' })
-  async subjectClasses(@UserPayload() user: JwtPayloadInterface) {
-    return { message: 'Subject classes retrieved successfully', payload: await this.exams.subjectClasses(workspace(), user.id) };
+  @ApiOperation({
+    summary: 'Subject classes the caller may add paper exams to, with their terms',
+    description: 'scope=visible also lists, with can_edit false, the subjects of sections where the caller is the class teacher (to look at their behaviour ratings).',
+  })
+  @ApiQuery({ name: 'scope', required: false, enum: ['visible'] })
+  async subjectClasses(@Query('scope') scope: string | undefined, @UserPayload() user: JwtPayloadInterface) {
+    return { message: 'Subject classes retrieved successfully', payload: await this.exams.subjectClasses(workspace(), user.id, scope === 'visible') };
   }
 
   @Get('mine')

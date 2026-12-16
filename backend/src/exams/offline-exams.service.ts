@@ -62,6 +62,8 @@ export interface OfflineSubjectClass {
   section_label: string;
   subject: { id: string; name: string };
   terms: { id: string; name: string; start_date: string | null; end_date: string | null }[];
+  /** False for a subject a class teacher only looks at (scope=visible). */
+  can_edit: boolean;
 }
 
 /** A student's published paper-exam result (their own view). */
@@ -121,11 +123,12 @@ export class OfflineExamsService {
     if (query.offering_id) where.offering_id = query.offering_id;
     if (query.session_id) where.session_id = query.session_id;
     if (!MANAGERS.includes(tenant.memberRole)) {
-      const taught = await this.sections.offeringIdsTaughtBy(tenant.organizationId, userId);
-      if (query.offering_id && !taught.includes(query.offering_id)) return [];
+      // What they teach, and every subject of the sections where they are the class teacher (read-only).
+      const visible = await this.sections.offeringIdsVisibleTo(tenant.organizationId, userId);
+      if (query.offering_id && !visible.includes(query.offering_id)) return [];
       if (!query.offering_id) {
-        if (taught.length === 0) return [];
-        where.offering_id = In(taught);
+        if (visible.length === 0) return [];
+        where.offering_id = In(visible);
       }
     }
     const exams = await this.examRepo.find({ where, order: { exam_date: 'DESC', created_at: 'DESC' }, take: 300 });
@@ -136,10 +139,13 @@ export class OfflineExamsService {
    * The subject classes the caller may add paper exams to, in open sessions: every one for owners,
    * admins and staff, those they teach for a teacher; with the session's terms. Sorted naturally.
    */
-  async subjectClasses(tenant: Tenant, userId: string): Promise<OfflineSubjectClass[]> {
+  async subjectClasses(tenant: Tenant, userId: string, visible = false): Promise<OfflineSubjectClass[]> {
     this.assertStaff(tenant);
     const organizationId = tenant.organizationId;
-    const ids = MANAGERS.includes(tenant.memberRole) ? await this.sections.openOfferingIds(organizationId) : await this.sections.offeringIdsTaughtBy(organizationId, userId);
+    const manager = MANAGERS.includes(tenant.memberRole);
+    const taught = manager ? [] : await this.sections.offeringIdsTaughtBy(organizationId, userId);
+    // `visible` adds the subjects of sections where they are the class teacher, to look at (behaviour).
+    const ids = manager ? await this.sections.openOfferingIds(organizationId) : visible ? await this.sections.offeringIdsVisibleTo(organizationId, userId) : taught;
     const found = await this.sections.offeringsWithTeachers(organizationId, ids);
     const sessionIds = [...new Set(found.map(({ offering }) => offering.session_id))];
     const terms = sessionIds.length
@@ -154,6 +160,7 @@ export class OfflineExamsService {
         terms: terms
           .filter((term) => term.session_id === offering.session_id)
           .map((term) => ({ id: term.id, name: term.name, start_date: term.start_date, end_date: term.end_date })),
+        can_edit: manager || taught.includes(offering.id),
       }))
       .sort((a, b) => a.section_label.localeCompare(b.section_label, 'en', { numeric: true }) || a.subject.name.localeCompare(b.subject.name));
   }
@@ -492,7 +499,11 @@ export class OfflineExamsService {
     return found.offering;
   }
 
-  /** A paper exam the caller may see as staff (404 for anyone else, so ids are not probed). */
+  /**
+   * A paper exam the caller may see as staff (404 for anyone else, so ids are not probed): managers,
+   * the subject class's teachers, and the section's class teacher (read-only; changes go through
+   * editableOffering).
+   */
   private async staffExam(tenant: Tenant, userId: string, id: string): Promise<OfflineExamEntity> {
     this.assertStaff(tenant);
     const exam = await this.examRepo.findOne({ where: { id, organization_id: tenant.organizationId, removed_at: IsNull() } });
@@ -500,7 +511,8 @@ export class OfflineExamsService {
     if (!MANAGERS.includes(tenant.memberRole)) {
       // The subject class's own teachers, in any session (a closed one stays readable).
       const [found] = await this.sections.offeringsWithTeachers(tenant.organizationId, [exam.offering_id]);
-      if (!found?.teacherIds.includes(userId)) throw new NotFoundException({ message: 'Paper exam not found', code: OFFLINE_EXAM_ERRORS.NOT_FOUND });
+      const classTeacher = !found?.teacherIds.includes(userId) && (await this.sections.offeringIdsVisibleTo(tenant.organizationId, userId)).includes(exam.offering_id);
+      if (!found?.teacherIds.includes(userId) && !classTeacher) throw new NotFoundException({ message: 'Paper exam not found', code: OFFLINE_EXAM_ERRORS.NOT_FOUND });
     }
     return exam;
   }

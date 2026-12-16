@@ -68,6 +68,8 @@ export interface MatchView {
   review_note: string | null;
   reviewed_by: string | null;
   reviewed_at: Date | null;
+  /** False for a class teacher looking at another subject's homework: they see it, its teachers review it. */
+  can_review: boolean;
 }
 
 /** Plain text of a typed answer (the editor may send HTML). */
@@ -137,12 +139,13 @@ export class IntegrityService {
       review_note: match.review_note,
       reviewed_by: match.reviewed_by,
       reviewed_at: match.reviewed_at,
+      can_review: await this.canReview(tenant, userId, check),
     };
   }
 
   /** Staff: "Reviewed — OK" or "Copied" with a note (audited; scores are not touched). */
   async review(tenant: Tenant, userId: string, matchId: string, dto: ReviewMatchDto): Promise<MatchView> {
-    const { match } = await this.findMatch(tenant, userId, matchId);
+    const { match } = await this.findMatch(tenant, userId, matchId, true);
     await this.matches.update({ id: match.id }, { review_decision: dto.decision, review_note: dto.note?.trim() || null, reviewed_by: userId, reviewed_at: new Date() });
     this.audit.record({
       action: AUDIT_ACTIONS.INTEGRITY_REVIEW,
@@ -184,12 +187,17 @@ export class IntegrityService {
     }
   }
 
-  /** The caller may see the scope (the homework's teachers and managers; IELTS centre staff). Returns when it is due. */
-  private async access(tenant: Tenant, userId: string, scope: IntegrityScopeDto): Promise<Date | null> {
+  /**
+   * The caller may see the scope (the homework's teachers, the section's class teacher and managers;
+   * IELTS centre staff). With `change` (reviewing a match), a class teacher of another subject may
+   * not. Returns when it is due.
+   */
+  private async access(tenant: Tenant, userId: string, scope: IntegrityScopeDto, change = false): Promise<Date | null> {
     this.assertStaff(tenant);
     if (scope.scope_type === SimilarityScopeEnum.HOMEWORK) {
       const homework = await this.dataSource.getRepository(HomeworkEntity).findOne({ where: { id: scope.scope_id, organization_id: tenant.organizationId } });
       if (!homework || !(await this.homework.canSee(tenant, userId, homework))) this.notFound();
+      if (change && !(await this.homework.canChange(tenant, userId, homework))) this.homework.readOnly();
       return homework.due_at;
     }
     await this.ielts.assertIeltsCentre(tenant);
@@ -320,12 +328,19 @@ export class IntegrityService {
     return percent >= t.high ? 'HIGH' : percent >= t.medium ? 'MEDIUM' : 'LOW';
   }
 
-  private async findMatch(tenant: Tenant, userId: string, matchId: string): Promise<{ match: SimilarityMatchEntity; check: SimilarityCheckEntity }> {
+  /** Reviewing a homework match is for those who may change the homework; IELTS centre staff always. */
+  private async canReview(tenant: Tenant, userId: string, check: SimilarityCheckEntity): Promise<boolean> {
+    if (check.scope_type !== SimilarityScopeEnum.HOMEWORK) return true;
+    const homework = await this.dataSource.getRepository(HomeworkEntity).findOne({ where: { id: check.scope_id, organization_id: tenant.organizationId } });
+    return Boolean(homework) && (await this.homework.canChange(tenant, userId, homework!));
+  }
+
+  private async findMatch(tenant: Tenant, userId: string, matchId: string, change = false): Promise<{ match: SimilarityMatchEntity; check: SimilarityCheckEntity }> {
     this.assertStaff(tenant);
     const match = await this.matches.findOne({ where: { id: matchId, organization_id: tenant.organizationId } });
     if (!match) throw new NotFoundException({ message: 'Match not found', code: INTEGRITY_ERRORS.MATCH_NOT_FOUND });
     const check = await this.checks.findOneOrFail({ where: { id: match.check_id } });
-    await this.access(tenant, userId, { scope_type: check.scope_type, scope_id: check.scope_id });
+    await this.access(tenant, userId, { scope_type: check.scope_type, scope_id: check.scope_id }, change);
     return { match, check };
   }
 
