@@ -114,5 +114,4 @@ Out-of-scope items noted during other tasks. One line each, with the reason.
   - the organisation's time zone for "today" on the web (uses Asia/Dhaka like the rest).
 - Test seed: `seedIfEnabled` writes the test password into the log ("Password for seeded accounts: …"); drop it from the log line (found 15 Dec 2026 while adding the delete test accounts, mobile-api #374).
 - Subject discussions are class-wide, so a subject teacher still sees every subject's discussion of a class they teach in; narrow them to the teacher's subjects if the owner wants (class-teacher visibility, 17 Dec 2026).
-- Online tests: let the section's class teacher see other subjects' tests and results read-only (today a teacher sees only tests they created); planned as the next change after class-teacher visibility (17 Dec 2026).
 - IELTS courses: make an ended course read-only (close its session on a daily job) and refuse the academic-only routes (sessions, subjects, assignments) in IELTS workspaces (P12-04/05).
