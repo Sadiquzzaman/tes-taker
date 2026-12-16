@@ -2,6 +2,16 @@
 
 Newest first. Each entry: the date it reached beta, the PR, what changed, and what the app should do. Only additions; nothing here removes or renames a field (see [api.md](api.md) §10).
 
+## 2026-12-17 — who sees which subject
+
+A subject teacher now sees only the subjects they teach in a section; the section's class teacher sees every subject of it, read-only; owners, admins and assistants see everything.
+
+- **Scores:** `GET /scores/sections/:id` and `GET /scores/students/:id` carry `view`: `FULL` or `OWN_SUBJECTS`. With `OWN_SUBJECTS` only the teacher's subjects are listed, and `overall` has only `attendance_pct` (the rest null), `position` is null, `at_risk` is empty and `trend` is empty. Hide those parts.
+- **Report cards:** only the class teacher and managers make them; others get 404. `GET /scores/sections?full=true` lists only the sections the caller may make cards for.
+- **Homework:** a class teacher now sees the section's other subjects' homework and hand-ins with `can_edit: false`; changing, marking, reminding or publishing scores answers 403 `HOMEWORK_READ_ONLY`. A plagiarism match has `can_review`; when false, show the decision without the review form.
+- **Paper exams and behaviour:** a class teacher can open the section's other subjects with `can_edit: false` (403 `OFFLINE_EXAM_NOT_ALLOWED` / `RESULTS_NOT_ALLOWED` on change). `GET /offline-exams/subject-classes?scope=visible` lists those subjects too, each with `can_edit`; without `scope` it is unchanged (subjects the caller may add exams to).
+- **Resources:** a class teacher sees the section's other subjects' resources (`can_edit` unchanged: creator or manager).
+
 ## 2026-12-15 — your feature requests (issue #373)
 
 - **New `GET /me/feature-requests`:** the current workspace's latest request per feature, for owners and admins (others get 403 `FEATURE_REQUEST_NOT_ALLOWED`, as for `POST`). Each item is `{ feature_key, status, note, decision_note, created_at, handled_at }`.

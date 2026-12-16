@@ -47,6 +47,8 @@ interface PaperSubjectClass {
   section_label: string;
   subject: { id: string; name: string };
   terms: { id: string; name: string; start_date: string | null; end_date: string | null }[];
+  /** False for a subject a class teacher only looks at (`?scope=visible`). */
+  can_edit?: boolean;
 }
 
 /** A student's published result (`GET /offline-exams/mine`). */

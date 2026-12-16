@@ -510,6 +510,7 @@ Example: exams 78%, homework 90%, attendance 95%, behaviour 80%. The overall sco
   - homework submission rate and attendance rate
   - an "At risk" list: students below 40%, below 75% attendance, or with 3+ missing homework
 - The at-risk thresholds are editable per org.
+- A subject teacher sees only their own subjects, without the overall score, position or at-risk list; the section's class teacher, owners and admins see the whole section (owner decision, 17 Dec 2026). The class teacher sees other subjects' homework, marks and behaviour read-only.
 
 **PRF-08 · Organisation dashboard (Should)** As an org owner, I want institution-wide numbers by class, section, subject and teacher so that I can compare and act.
 
@@ -517,6 +518,7 @@ Example: exams 78%, homework 90%, attendance 95%, behaviour 80%. The overall sco
 
 **PRF-09 · Report card and parent report (Must)** As a teacher or admin, I want to generate a printable report card per student per term, for one student or a whole section at once, so that parents understand progress.
 
+- Made by the section's class teacher, owners and admins (a subject teacher does not see every subject, owner decision 17 Dec 2026). With class teachers switched off, only owners, admins and assistants.
 - The report card includes:
   - the org logo and name
   - student details

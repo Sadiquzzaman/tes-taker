@@ -29,7 +29,11 @@ const BehaviourPage = () => {
   const t = useTranslations("behaviour");
   const { triggerToast } = useToast();
   const { memberRole, isIndividual } = useWorkspace();
-  const { data: classes, failed, reload } = useApiData<PaperSubjectClass[]>("/offline-exams/subject-classes");
+  const {
+    data: classes,
+    failed,
+    reload,
+  } = useApiData<PaperSubjectClass[]>("/offline-exams/subject-classes", { scope: "visible" });
   const [offeringId, setOfferingId] = useState("");
   const [date, setDate] = useState(todayInSchool());
   const [editingCriteria, setEditingCriteria] = useState(false);
@@ -69,9 +73,17 @@ const BehaviourPage = () => {
               placeholder={false}
               value={current}
               onChange={(event) => setOfferingId(event.target.value)}
-              options={classes.map((item) => ({ value: item.offering_id, label: `${item.subject.name} · ${item.section_label}` }))}
+              options={classes.map((item) => ({
+                value: item.offering_id,
+                label: `${item.subject.name} · ${item.section_label}${item.can_edit === false ? ` (${t("viewOnly")})` : ""}`,
+              }))}
             />
-            <DatePicker label={t("date")} value={date} max={todayInSchool()} onChange={(value) => value && setDate(value)} />
+            <DatePicker
+              label={t("date")}
+              value={date}
+              max={todayInSchool()}
+              onChange={(value) => value && setDate(value)}
+            />
           </div>
           <RatingsGrid key={version} offeringId={current} date={date} />
         </>
@@ -97,7 +109,12 @@ const RatingsGrid = ({ offeringId, date }: { offeringId: string; date: string })
   const { triggerToast } = useToast();
   const { handleError } = useApiError();
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
-  const { data: grid, failed, reload, setData } = useApiData<BehaviourGrid>("/behaviour/grid", { offering_id: offeringId, date });
+  const {
+    data: grid,
+    failed,
+    reload,
+    setData,
+  } = useApiData<BehaviourGrid>("/behaviour/grid", { offering_id: offeringId, date });
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +124,11 @@ const RatingsGrid = ({ offeringId, date }: { offeringId: string; date: string })
     setError(null);
   }, [grid]);
 
-  const changed = useMemo(() => (grid ? grid.rows.filter((row) => JSON.stringify(drafts[row.student.id]) !== JSON.stringify(draftOf(row))) : []), [drafts, grid]);
+  const changed = useMemo(
+    () =>
+      grid ? grid.rows.filter((row) => JSON.stringify(drafts[row.student.id]) !== JSON.stringify(draftOf(row))) : [],
+    [drafts, grid],
+  );
   const nameOf = (criterion: BehaviourCriterion) => (locale === "bn" ? criterion.name_bn : criterion.name_en);
 
   const save = async () => {
@@ -117,10 +138,19 @@ const RatingsGrid = ({ offeringId, date }: { offeringId: string; date: string })
     try {
       const rows = changed.map((row) => ({
         student_id: row.student.id,
-        ratings: Object.fromEntries(Object.entries(drafts[row.student.id].ratings).map(([id, value]) => [id, value === "" ? null : Number(value)])),
+        ratings: Object.fromEntries(
+          Object.entries(drafts[row.student.id].ratings).map(([id, value]) => [
+            id,
+            value === "" ? null : Number(value),
+          ]),
+        ),
         remark: drafts[row.student.id].remark.trim() || null,
       }));
-      const response = await axiosReq.put<ApiResponse<BehaviourGrid>>(`${baseUrl}/behaviour/grid`, { offering_id: grid.offering.id, date, rows });
+      const response = await axiosReq.put<ApiResponse<BehaviourGrid>>(`${baseUrl}/behaviour/grid`, {
+        offering_id: grid.offering.id,
+        date,
+        rows,
+      });
       setData(response.data.payload);
       triggerToast({ title: t("saved"), type: "success" });
     } catch (err) {
@@ -180,9 +210,18 @@ const RatingsGrid = ({ offeringId, date }: { offeringId: string; date: string })
                           placeholder={row.ratings[criterion.id] === undefined ? "—" : false}
                           disabled={!grid.can_edit}
                           value={draft.ratings[criterion.id] ?? ""}
-                          options={[1, 2, 3, 4, 5].map((value) => ({ value: String(value), label: format.number(value) }))}
+                          options={[1, 2, 3, 4, 5].map((value) => ({
+                            value: String(value),
+                            label: format.number(value),
+                          }))}
                           onChange={(event) =>
-                            setDrafts((all) => ({ ...all, [row.student.id]: { ...all[row.student.id], ratings: { ...all[row.student.id].ratings, [criterion.id]: event.target.value } } }))
+                            setDrafts((all) => ({
+                              ...all,
+                              [row.student.id]: {
+                                ...all[row.student.id],
+                                ratings: { ...all[row.student.id].ratings, [criterion.id]: event.target.value },
+                              },
+                            }))
                           }
                         />
                       </td>
@@ -195,7 +234,12 @@ const RatingsGrid = ({ offeringId, date }: { offeringId: string; date: string })
                         fieldClassName="min-w-48"
                         disabled={!grid.can_edit}
                         value={draft.remark}
-                        onChange={(event) => setDrafts((all) => ({ ...all, [row.student.id]: { ...all[row.student.id], remark: event.target.value } }))}
+                        onChange={(event) =>
+                          setDrafts((all) => ({
+                            ...all,
+                            [row.student.id]: { ...all[row.student.id], remark: event.target.value },
+                          }))
+                        }
                       />
                     </td>
                   </tr>

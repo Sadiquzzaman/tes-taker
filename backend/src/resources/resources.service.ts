@@ -72,7 +72,7 @@ export class ResourcesService {
       .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
   }
 
-  /** Staff: their own resources and the ones shared with subject classes they teach (managers: all), newest first. */
+  /** Staff: their own resources and the ones shared with subject classes they teach or whose section they are class teacher of (managers: all), newest first. */
   async list(tenant: Tenant, userId: string, query: ListResourcesQueryDto): Promise<ResourceView[]> {
     this.assertStaff(tenant);
     const qb = this.resources
@@ -80,11 +80,12 @@ export class ResourcesService {
       .where('r.organization_id = :org AND r.deleted_at IS NULL', { org: tenant.organizationId })
       .andWhere(query.archived ? 'r.archived_at IS NOT NULL' : 'r.archived_at IS NULL');
     if (!this.isManager(tenant)) {
-      const taught = await this.sections.offeringIdsTaughtBy(tenant.organizationId, userId);
+      // Shared with what they teach, or with any subject of the sections where they are the class teacher.
+      const visible = await this.sections.offeringIdsVisibleTo(tenant.organizationId, userId);
       qb.andWhere(
         new Brackets((w) => {
           w.where('r.created_by = :userId', { userId });
-          if (taught.length) w.orWhere('EXISTS (SELECT 1 FROM resource_shares s WHERE s.resource_id = r.id AND s.offering_id = ANY(:taught))', { taught });
+          if (visible.length) w.orWhere('EXISTS (SELECT 1 FROM resource_shares s WHERE s.resource_id = r.id AND s.offering_id = ANY(:visible))', { visible });
         }),
       );
     }

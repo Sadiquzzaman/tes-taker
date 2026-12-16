@@ -294,6 +294,16 @@ describe("handing homework in (P5-02, HW-03)", () => {
     expect(await screen.findByText("This homework is done on paper. Hand it to your teacher.")).toBeTruthy();
   });
 
+  it("shows a class teacher another subject's homework and hand-ins, view only", async () => {
+    serve({ "/homework/h1": item({ status: "PUBLISHED", can_edit: false }), "/homework/h1/grid": grid() });
+    renderApp(<HomeworkDetail id="h1" />);
+    expect(await screen.findByText(/View only: only this subject's teachers/)).toBeTruthy();
+    expect(screen.getByText("32")).toBeTruthy();
+    expect(await screen.findByText("1 of 2 handed in")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Plagiarism check" })).toBeTruthy();
+    for (const name of ["Edit", "Publish now", "Withdraw", "Publish scores"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   it("shows staff who handed it in and opens a student's versions", async () => {
     serve({
       "/homework/h1": item({ status: "PUBLISHED" }),

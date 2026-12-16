@@ -62,7 +62,11 @@ interface SectionScores {
   subjects: { id: string; name: string }[];
   exams: ScoreExamSummary[];
   students: StudentScoreRow[];
+  /** OWN_SUBJECTS: a teacher of some of the section's subjects (no overall score, grade, position or at-risk); FULL otherwise. */
+  view?: ScoreViewKind;
 }
+
+type ScoreViewKind = "FULL" | "OWN_SUBJECTS";
 
 interface VisibleScoreSections {
   session: { id: string; name: string; closed: boolean };
@@ -90,6 +94,7 @@ interface StudentPerformance {
   strengths: SubjectScoreLine[];
   weaknesses: SubjectScoreLine[];
   published_only: boolean;
+  view?: ScoreViewKind;
 }
 
 /** Report cards (P7-04, PRF-09): `GET /report-cards`, `/report-cards/print`, `/report-cards/:id`. */

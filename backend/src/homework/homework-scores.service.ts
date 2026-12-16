@@ -417,6 +417,7 @@ export class HomeworkScoresService {
       throw new NotFoundException({ message: 'Homework not found', code: HOMEWORK_ERRORS.NOT_FOUND });
     }
     if (open) {
+      if (!(await this.homework.canChange(tenant, userId, homework))) this.homework.readOnly();
       if (homework.status !== HomeworkStatusEnum.PUBLISHED) {
         throw new ConflictException({ message: 'Publish the homework first', code: HOMEWORK_ERRORS.WRONG_STATUS });
       }

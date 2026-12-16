@@ -614,6 +614,52 @@ export class SectionsService {
     return rows.map((row) => row.id);
   }
 
+  /**
+   * Sections of open sessions where the teacher is the class teacher, while the organisation uses
+   * class teachers. A class teacher sees every subject of these sections, read-only; changes stay
+   * with each subject's teachers.
+   */
+  async classTeacherSectionIds(organizationId: string, teacherId: string): Promise<string[]> {
+    const settings = await this.settings.get(organizationId);
+    if (!settings.class_teacher_enabled) return [];
+    const rows: { id: string }[] = await this.offeringTeacherRepo.manager.query(
+      `SELECT sec.id FROM sections sec
+         JOIN academic_sessions s ON s.id = sec.session_id AND s.status = $3
+        WHERE sec.organization_id = $1 AND sec.class_teacher_id = $2`,
+      [organizationId, teacherId, AcademicSessionStatusEnum.ACTIVE],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * The subject classes a teacher may see, in sessions that are not closed: those they teach, and
+   * every subject class of the sections where they are the class teacher. Changes still need
+   * offeringIdsTaughtBy.
+   */
+  async offeringIdsVisibleTo(organizationId: string, teacherId: string): Promise<string[]> {
+    const [taught, classTeacherOf] = await Promise.all([
+      this.offeringIdsTaughtBy(organizationId, teacherId),
+      this.classTeacherSectionIds(organizationId, teacherId),
+    ]);
+    if (classTeacherOf.length === 0) return taught;
+    const rows: { id: string }[] = await this.offeringTeacherRepo.manager.query(
+      `SELECT o.id FROM course_offerings o WHERE o.organization_id = $1 AND o.section_id = ANY($2)`,
+      [organizationId, classTeacherOf],
+    );
+    return [...new Set([...taught, ...rows.map((row) => row.id)])];
+  }
+
+  /** The subjects a teacher teaches in one section (offering_teachers), whatever the session. */
+  async subjectIdsTaughtInSection(organizationId: string, sectionId: string, teacherId: string): Promise<Set<string>> {
+    const rows: { subject_id: string }[] = await this.offeringTeacherRepo.manager.query(
+      `SELECT o.subject_id FROM offering_teachers t
+         JOIN course_offerings o ON o.id = t.offering_id
+        WHERE t.organization_id = $1 AND o.section_id = $2 AND t.teacher_id = $3`,
+      [organizationId, sectionId, teacherId],
+    );
+    return new Set(rows.map((row) => row.subject_id));
+  }
+
   async getOffering(id: string): Promise<OfferingView> {
     const [view] = await this.toOfferingViews([await this.findOffering(id)]);
     return view;

@@ -291,9 +291,10 @@ export class HomeworkService {
       qb.andWhere('EXISTS (SELECT 1 FROM homework_targets t WHERE t.homework_id = h.id AND t.offering_id = :offeringId)', { offeringId: query.offering_id });
     }
     if (!HOMEWORK_MANAGERS.includes(tenant.memberRole)) {
-      const taught = await this.sections.offeringIdsTaughtBy(organizationId, userId);
-      if (taught.length === 0) return [];
-      qb.andWhere('EXISTS (SELECT 1 FROM homework_targets t WHERE t.homework_id = h.id AND t.offering_id = ANY(:taught))', { taught });
+      // What they teach, and every subject of the sections where they are the class teacher.
+      const visible = await this.sections.offeringIdsVisibleTo(organizationId, userId);
+      if (visible.length === 0) return [];
+      qb.andWhere('EXISTS (SELECT 1 FROM homework_targets t WHERE t.homework_id = h.id AND t.offering_id = ANY(:visible))', { visible });
     }
     return this.views(tenant, userId, await qb.getMany());
   }
@@ -591,18 +592,35 @@ export class HomeworkService {
     this.assertStaff(tenant);
     const homework = await this.homeworkRepo.findOne({ where: { id, organization_id: tenant.organizationId }, relations: ['session'] });
     if (!homework || !(await this.canSee(tenant, userId, homework))) this.notFound();
+    if (!(await this.canChange(tenant, userId, homework))) this.readOnly();
     if (homework.session?.status === AcademicSessionStatusEnum.CLOSED) {
       throw new ConflictException({ message: 'This session is closed; its homework is read-only', code: HOMEWORK_ERRORS.SESSION_CLOSED });
     }
     return homework;
   }
 
-  /** Managers see every homework; a teacher those whose subject classes they all teach. */
+  /**
+   * Managers see every homework; a teacher those whose subject classes they all teach, or that are
+   * in sections where they are the class teacher (read-only for them: see canChange).
+   */
   async canSee(tenant: Tenant, userId: string, homework: HomeworkEntity): Promise<boolean> {
+    if (HOMEWORK_MANAGERS.includes(tenant.memberRole)) return true;
+    const visible = new Set(await this.sections.offeringIdsVisibleTo(tenant.organizationId, userId));
+    const targets = await this.targetsOf(homework.id);
+    return targets.length > 0 && targets.every((t) => visible.has(t.offering_id));
+  }
+
+  /** Managers change every homework; a teacher those whose subject classes they all teach. */
+  async canChange(tenant: Tenant, userId: string, homework: HomeworkEntity): Promise<boolean> {
     if (HOMEWORK_MANAGERS.includes(tenant.memberRole)) return true;
     const taught = new Set(await this.sections.offeringIdsTaughtBy(tenant.organizationId, userId));
     const targets = await this.targetsOf(homework.id);
     return targets.length > 0 && targets.every((t) => taught.has(t.offering_id));
+  }
+
+  /** A class teacher looking at another subject's homework. */
+  readOnly(): never {
+    throw new ForbiddenException({ message: "Only this subject's teachers can change it", code: HOMEWORK_ERRORS.READ_ONLY });
   }
 
   private targetsOf(homeworkId: string): Promise<HomeworkTargetEntity[]> {
@@ -701,7 +719,7 @@ export class HomeworkService {
         student_count: staff ? (await this.studentsOf(row)).length : 0,
         created_by: creator ? { id: creator.id, full_name: creator.full_name } : null,
         created_at: row.created_at,
-        can_edit: staff && row.status !== HomeworkStatusEnum.CANCELLED && (await this.canSee(tenant, userId, row)),
+        can_edit: staff && row.status !== HomeworkStatusEnum.CANCELLED && (await this.canChange(tenant, userId, row)),
         my_submission: (() => {
           const latest = mine.find((s) => s.homework_id === row.id);
           return latest ? { version: latest.version, submitted_at: latest.submitted_at, is_late: latest.is_late, status: latest.status } : null;

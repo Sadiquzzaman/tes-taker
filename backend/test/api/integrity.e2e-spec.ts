@@ -109,6 +109,20 @@ describe('Plagiarism checks', () => {
     await make.member(organization, outsider, OrganizationMemberRoleEnum.TEACHER);
     expect((await call('GET', `/integrity/checks/latest?${scope}`, token(outsider, OrganizationMemberRoleEnum.TEACHER))).body.code).toBe('INTEGRITY_SCOPE_NOT_FOUND');
 
+    // The section's class teacher sees another subject's results, but only its teachers review them.
+    const classId = (await call<{ id: string }[]>('GET', '/classes', ownerToken)).body.payload[0].id;
+    await call('POST', `/classes/${classId}/subjects`, ownerToken, { subject_id: subject.id });
+    const [section] = (await call<{ id: string }[]>('GET', `/classes/${classId}/sections`, ownerToken)).body.payload;
+    const [offering] = (await call<{ id: string }[]>('GET', `/sections/${section.id}/offerings`, ownerToken)).body.payload;
+    await t.dataSource.query(`INSERT INTO homework_targets (id, homework_id, offering_id) VALUES ($1, $2, $3)`, [randomUUID(), homeworkId, offering.id]);
+    await t.dataSource.query(`UPDATE sections SET class_teacher_id = $2 WHERE id = $1`, [section.id, outsider.id]);
+    const classTeacher = token(outsider, OrganizationMemberRoleEnum.TEACHER);
+    expect((await call('GET', `/integrity/checks/latest?${scope}`, classTeacher)).status).toBe(200);
+    expect((await call<{ can_review: boolean }>('GET', `/integrity/matches/${matchId}`, classTeacher)).body.payload.can_review).toBe(false);
+    expect((await call<{ can_review: boolean }>('GET', `/integrity/matches/${matchId}`, ownerToken)).body.payload.can_review).toBe(true);
+    const refused = await call('PUT', `/integrity/matches/${matchId}/review`, classTeacher, { decision: 'OK' });
+    expect([refused.status, refused.body.code]).toEqual([403, 'HOMEWORK_READ_ONLY']);
+
     // Thresholds: owners change them; the levels follow.
     expect((await call('PUT', '/integrity/settings', ownerToken, { high: 20, medium: 30, min_words: 50 })).body.code).toBe('INTEGRITY_THRESHOLDS_INVALID');
     expect((await call('PUT', '/integrity/settings', token(outsider, OrganizationMemberRoleEnum.TEACHER), { high: 60, medium: 30, min_words: 50 })).body.code).toBe('INTEGRITY_MANAGERS_ONLY');
