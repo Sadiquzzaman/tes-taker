@@ -81,7 +81,7 @@ export class ReportCardsService {
   /** Every student of the section with their latest card for the term. */
   async list(tenant: Tenant, userId: string, sectionId: string, termId?: string): Promise<ReportCardList> {
     this.scores.staffOnly(tenant);
-    const section = await this.scores.staffSection(tenant, userId, sectionId);
+    const section = await this.scores.fullSection(tenant, userId, sectionId);
     const scores = await this.scores.compute(tenant.organizationId, sectionId, termId, false);
     const latest = await this.latestCards(tenant.organizationId, sectionId, termId ?? null);
     const session = { id: section.session_id, name: section.session?.name ?? '', closed: section.session?.status === AcademicSessionStatusEnum.CLOSED };
@@ -102,7 +102,7 @@ export class ReportCardsService {
    */
   async generate(tenant: Tenant, actor: Actor, dto: GenerateReportCardsDto): Promise<ReportCardList> {
     this.scores.staffOnly(tenant);
-    const section = await this.scores.staffSection(tenant, actor.id, dto.section_id);
+    const section = await this.scores.fullSection(tenant, actor.id, dto.section_id);
     const organizationId = tenant.organizationId;
     const ids = [...new Set(dto.rows.map((r) => r.student_id))];
     const { pages, show_rank } = await this.scores.pages(organizationId, section.id, dto.term_id, false);
@@ -173,7 +173,7 @@ export class ReportCardsService {
   /** The latest cards of a section for a term, to print them all at once. */
   async printable(tenant: Tenant, userId: string, sectionId: string, termId?: string): Promise<ReportCardView[]> {
     this.scores.staffOnly(tenant);
-    await this.scores.staffSection(tenant, userId, sectionId);
+    await this.scores.fullSection(tenant, userId, sectionId);
     const latest = await this.latestCards(tenant.organizationId, sectionId, termId ?? null);
     return [...latest.values()].map((card) => this.view(card)).sort((a, b) => order(a) - order(b) || a.snapshot.page.student.full_name.localeCompare(b.snapshot.page.student.full_name));
   }
@@ -186,7 +186,7 @@ export class ReportCardsService {
       if (card.student_id !== userId) throw new NotFoundException({ message: 'Report card not found', code: RESULTS_ERRORS.NOT_FOUND });
     } else {
       this.scores.staffOnly(tenant);
-      await this.scores.staffSection(tenant, userId, card.section_id);
+      await this.scores.fullSection(tenant, userId, card.section_id);
     }
     return this.view(card);
   }
@@ -213,7 +213,7 @@ export class ReportCardsService {
    */
   async share(tenant: Tenant, actor: Actor, dto: ShareReportCardsDto): Promise<{ cards: number; guardian_sms: number; links: { student_id: string; url: string }[] }> {
     this.scores.staffOnly(tenant);
-    const section = await this.scores.staffSection(tenant, actor.id, dto.section_id);
+    const section = await this.scores.fullSection(tenant, actor.id, dto.section_id);
     const organizationId = tenant.organizationId;
     const latest = [...(await this.latestCards(organizationId, section.id, dto.term_id ?? null)).values()].filter(
       (card) => !dto.student_ids || dto.student_ids.includes(card.student_id),

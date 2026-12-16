@@ -265,10 +265,14 @@ interface TeacherExamListItem {
   participant_count: number;
   submitted_count: number;
   exam_category?: "academic" | "ielts";
+  /** Read-only for a class teacher: another teacher's test, their section's students only. */
+  view_only?: boolean;
 }
 
 interface TeacherExamDetails {
   id: string;
+  /** Read-only for a class teacher: another teacher's test, their section's students only. */
+  view_only?: boolean;
   /** The test's academic session; a closed session makes it read-only (FND-01). */
   session_id?: string | null;
   test_name: string;

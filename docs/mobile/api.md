@@ -110,6 +110,7 @@ Authenticate in the handshake with `auth: { token: <access_token> }`. Reconnect 
 - Never cache another workspace's data after switching; clear it.
 - Never log tokens, passwords, OTPs or phone numbers.
 - Do not call endpoints the web does not use without asking first (§10). Some are old and are being removed.
+- Show actions only when the API says the user may take them (`can_edit`, `can_review`), and show only the scores a response carries: with `view: OWN_SUBJECTS` there is no overall score, position or at-risk list (see [api-changelog.md](api-changelog.md), 17 Dec 2026).
 
 ## 9. Server work planned for the app (Mobile support, plan.md)
 

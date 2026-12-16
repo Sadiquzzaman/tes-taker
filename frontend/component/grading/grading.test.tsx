@@ -107,6 +107,39 @@ describe("submissions table", () => {
   });
 });
 
+describe("a class teacher's view of another teacher's test", () => {
+  const viewOnlyStore = (submissions: GradingSubmissionListItem[] = []) => {
+    const store = makeStore();
+    store.dispatch(
+      setGradeDetailsData({ exam: { ...exam("NEEDS_GRADING"), view_only: true }, stats: stats(1), submissions, meta: { page: 1, total_pages: 1 } as GradingPaginationMeta }),
+    );
+    return store;
+  };
+
+  it("shows the results without publishing, and opens answers read-only", () => {
+    renderApp(<GradeDetailsHeader refetchGradeDetails={vi.fn()} />, { store: viewOnlyStore() });
+    expect(screen.getByText(/View only: your section's students/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Publish results" })).toBeNull();
+    cleanup();
+
+    const store = viewOnlyStore([submission("a", false)]);
+    renderApp(<StudentSubmissionsTable />, { store });
+    const table = screen.getAllByRole("table")[0];
+    expect(within(table).queryByRole("button", { name: "Grade" })).toBeNull();
+    fireEvent.click(within(table).getByRole("button", { name: "View" }));
+    expect(store.getState().gradeDetails.openModal).toBe("result");
+  });
+
+  it("marks the card view only and offers the results, not marking", () => {
+    const item = { id: "e1", test_name: "Algebra quiz", grading_status: "NEEDS_GRADING", submitted_count: 1, total_participants: 1, graded_count: 0, pending_count: 1, view_only: true } as GradingListItem;
+    renderApp(<GradeCard gradeItem={item} />);
+    expect(screen.getByText("View only")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View results" }).getAttribute("href")).toBe("/grading/details/e1");
+    expect(screen.queryByText("1 waiting")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Continue grading" })).toBeNull();
+  });
+});
+
 describe("class progress", () => {
   it("shows counts and a student's proctoring details", async () => {
     get.mockResolvedValue({

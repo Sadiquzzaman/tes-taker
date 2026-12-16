@@ -7,7 +7,18 @@ import { useEffect, useMemo, useState } from "react";
 import useApiData from "@/component/Homework/useApiData";
 import useIsStudent from "@/component/Homework/useIsStudent";
 import { useToast } from "@/component/Toast/ToastContext";
-import { buttonClasses, Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Select, Skeleton, Textarea } from "@/design/ui";
+import {
+  buttonClasses,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Select,
+  Skeleton,
+  Textarea,
+} from "@/design/ui";
 import { cn, focusRing } from "@/design/ui/cn";
 import { useApiError } from "@/hooks/api/useApiError";
 import useFormat from "@/i18n/useFormat";
@@ -53,12 +64,22 @@ const MyCards = () => {
       ) : (
         <ul className="flex flex-col gap-3">
           {data.map((card) => (
-            <li key={card.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
+            <li
+              key={card.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-4 shadow-card"
+            >
               <span className="flex flex-col gap-1">
                 <span className="text-title-sm font-semibold text-ink">{card.term?.name ?? t("wholeSession")}</span>
-                <span className="text-body-sm text-ink-muted">{t("madeOn", { date: format.date(card.generated_at, { day: "numeric", month: "long", year: "numeric" }) })}</span>
+                <span className="text-body-sm text-ink-muted">
+                  {t("madeOn", {
+                    date: format.date(card.generated_at, { day: "numeric", month: "long", year: "numeric" }),
+                  })}
+                </span>
               </span>
-              <NextLink href={`/report-cards/${card.id}?locale=${card.locale}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              <NextLink
+                href={`/report-cards/${card.id}?locale=${card.locale}`}
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
                 {t("open")}
               </NextLink>
             </li>
@@ -71,12 +92,15 @@ const MyCards = () => {
 
 const StaffCards = () => {
   const t = useTranslations("reportCards");
-  const { data: visible, failed, reload } = useApiData<VisibleScoreSections>("/scores/sections");
+  // Report cards hold every subject: only sections whose every subject the caller sees.
+  const { data: visible, failed, reload } = useApiData<VisibleScoreSections>("/scores/sections", { full: "true" });
   const [chosenSection, setChosenSection] = useState("");
   const [termId, setTermId] = useState("");
   const appLocale = useLocale();
   const [locale, setLocale] = useState<"bn" | "en">(appLocale === "en" ? "en" : "bn");
-  const sectionId = visible?.sections.some((s) => s.id === chosenSection) ? chosenSection : (visible?.sections[0]?.id ?? "");
+  const sectionId = visible?.sections.some((s) => s.id === chosenSection)
+    ? chosenSection
+    : (visible?.sections[0]?.id ?? "");
   const validTerm = visible?.terms.some((term) => term.id === termId) ? termId : "";
 
   return (
@@ -137,14 +161,25 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
   const format = useFormat();
   const { triggerToast } = useToast();
   const { handleError } = useApiError();
-  const { data, failed, reload, setData } = useApiData<ReportCardList>("/report-cards", { section_id: sectionId, term_id: termId || undefined });
+  const { data, failed, reload, setData } = useApiData<ReportCardList>("/report-cards", {
+    section_id: sectionId,
+    term_id: termId || undefined,
+  });
   const [remarks, setRemarks] = useState<Record<string, Remarks>>({});
   const [making, setMaking] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [confirmShare, setConfirmShare] = useState(false);
 
   useEffect(() => {
-    if (data) setRemarks(Object.fromEntries(data.rows.map((row) => [row.student.id, { teacher: row.latest?.teacher_remark ?? "", principal: row.latest?.principal_remark ?? "" }])));
+    if (data)
+      setRemarks(
+        Object.fromEntries(
+          data.rows.map((row) => [
+            row.student.id,
+            { teacher: row.latest?.teacher_remark ?? "", principal: row.latest?.principal_remark ?? "" },
+          ]),
+        ),
+      );
   }, [data]);
 
   const made = useMemo(() => data?.rows.filter((row) => row.latest).length ?? 0, [data]);
@@ -160,9 +195,14 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
         ...(data.can_write_principal_remark ? { principal_remark: remarks[row.student.id]?.principal ?? "" } : {}),
       }));
       const before = new Map(data.rows.map((row) => [row.student.id, row.latest?.version ?? 0]));
-      const response = await axiosReq.post<ApiResponse<ReportCardList>>(`${process.env.NEXT_PUBLIC_BASE_URL}/report-cards/generate`, { section_id: sectionId, term_id: termId || undefined, locale, rows });
+      const response = await axiosReq.post<ApiResponse<ReportCardList>>(
+        `${process.env.NEXT_PUBLIC_BASE_URL}/report-cards/generate`,
+        { section_id: sectionId, term_id: termId || undefined, locale, rows },
+      );
       setData(response.data.payload);
-      const changed = response.data.payload.rows.filter((row) => (row.latest?.version ?? 0) !== before.get(row.student.id)).length;
+      const changed = response.data.payload.rows.filter(
+        (row) => (row.latest?.version ?? 0) !== before.get(row.student.id),
+      ).length;
       triggerToast({ title: t("madeToast", { count: changed }), type: "success" });
     } catch (err) {
       handleError(err as AxiosError<ApiError>);
@@ -174,10 +214,13 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
   const share = async () => {
     setSharing(true);
     try {
-      const response = await axiosReq.post<ApiResponse<{ cards: number; guardian_sms: number }>>(`${process.env.NEXT_PUBLIC_BASE_URL}/report-cards/share`, {
-        section_id: sectionId,
-        term_id: termId || undefined,
-      });
+      const response = await axiosReq.post<ApiResponse<{ cards: number; guardian_sms: number }>>(
+        `${process.env.NEXT_PUBLIC_BASE_URL}/report-cards/share`,
+        {
+          section_id: sectionId,
+          term_id: termId || undefined,
+        },
+      );
       triggerToast({
         title: t("sharedToast", { count: response.data.payload.cards }),
         description: t("sharedSms", { count: response.data.payload.guardian_sms }),
@@ -212,7 +255,13 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body-sm text-ink-muted">{t("madeCount", { made, total: data.rows.length })}</p>
         <div className="flex flex-wrap gap-2">
-          <a href={`/report-cards/print?${query}`} target="_blank" rel="noreferrer" aria-disabled={made === 0} className={cn(buttonClasses({ variant: "secondary" }), made === 0 && "pointer-events-none opacity-50")}>
+          <a
+            href={`/report-cards/print?${query}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-disabled={made === 0}
+            className={cn(buttonClasses({ variant: "secondary" }), made === 0 && "pointer-events-none opacity-50")}
+          >
             {t("printAll")}
           </a>
           <Button variant="secondary" loading={sharing} disabled={made === 0} onClick={() => setConfirmShare(true)}>
@@ -235,12 +284,27 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
                 </span>
                 {row.latest ? (
                   <span className="text-caption text-ink-muted">
-                    {t("version", { version: format.number(row.latest.version), date: format.date(row.latest.generated_at, { day: "numeric", month: "short", year: "numeric" }) })}{" "}
-                    <NextLink href={`/report-cards/${row.latest.id}?locale=${row.latest.locale}`} target="_blank" className={cn("text-primary underline-offset-2 hover:underline", focusRing)}>
+                    {t("version", {
+                      version: format.number(row.latest.version),
+                      date: format.date(row.latest.generated_at, { day: "numeric", month: "short", year: "numeric" }),
+                    })}{" "}
+                    <NextLink
+                      href={`/report-cards/${row.latest.id}?locale=${row.latest.locale}`}
+                      target="_blank"
+                      className={cn("text-primary underline-offset-2 hover:underline", focusRing)}
+                    >
                       {t("openFor", { name: row.student.full_name })}
                     </NextLink>
                     {row.latest.share_expires_at && new Date(row.latest.share_expires_at) > new Date() ? (
-                      <span className="block">{t("sharedUntil", { date: format.date(row.latest.share_expires_at, { day: "numeric", month: "short", year: "numeric" }) })}</span>
+                      <span className="block">
+                        {t("sharedUntil", {
+                          date: format.date(row.latest.share_expires_at, {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          }),
+                        })}
+                      </span>
                     ) : null}
                   </span>
                 ) : (
@@ -253,7 +317,12 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
                 rows={2}
                 maxLength={500}
                 value={remarks[row.student.id]?.teacher ?? ""}
-                onChange={(event) => setRemarks((all) => ({ ...all, [row.student.id]: { ...all[row.student.id], teacher: event.target.value } }))}
+                onChange={(event) =>
+                  setRemarks((all) => ({
+                    ...all,
+                    [row.student.id]: { ...all[row.student.id], teacher: event.target.value },
+                  }))
+                }
               />
               {data.can_write_principal_remark ? (
                 <Textarea
@@ -262,10 +331,19 @@ const SectionCards = ({ sectionId, termId, locale }: { sectionId: string; termId
                   rows={2}
                   maxLength={500}
                   value={remarks[row.student.id]?.principal ?? ""}
-                  onChange={(event) => setRemarks((all) => ({ ...all, [row.student.id]: { ...all[row.student.id], principal: event.target.value } }))}
+                  onChange={(event) =>
+                    setRemarks((all) => ({
+                      ...all,
+                      [row.student.id]: { ...all[row.student.id], principal: event.target.value },
+                    }))
+                  }
                 />
               ) : (
-                <p className="flex-1 text-body-sm text-ink-muted">{row.latest?.principal_remark ? t("principalSaid", { remark: row.latest.principal_remark }) : t("principalLater")}</p>
+                <p className="flex-1 text-body-sm text-ink-muted">
+                  {row.latest?.principal_remark
+                    ? t("principalSaid", { remark: row.latest.principal_remark })
+                    : t("principalLater")}
+                </p>
               )}
             </li>
           ))}

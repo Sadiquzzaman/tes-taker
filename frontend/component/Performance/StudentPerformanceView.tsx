@@ -6,7 +6,18 @@ import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts"
 import ChartTooltip from "@/component/Dashboard/ChartTooltip";
 import { axisTick, chartColors } from "@/component/Dashboard/chartTheme";
 import useApiData from "@/component/Homework/useApiData";
-import { Card, EmptyState, ErrorState, PageHeader, Select, Skeleton, StatTile, StatusPill, Table, type TableColumn } from "@/design/ui";
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Select,
+  Skeleton,
+  StatTile,
+  StatusPill,
+  Table,
+  type TableColumn,
+} from "@/design/ui";
 import useFormat from "@/i18n/useFormat";
 
 /**
@@ -16,15 +27,28 @@ import useFormat from "@/i18n/useFormat";
  * history. Staff see live results; a student sees their own published results, and their position
  * only when the school shows it.
  */
-const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { studentId: string; initialSectionId?: string; own?: boolean }) => {
+const StudentPerformanceView = ({
+  studentId,
+  initialSectionId,
+  own = false,
+}: {
+  studentId: string;
+  initialSectionId?: string;
+  own?: boolean;
+}) => {
   const t = useTranslations("performance");
   const format = useFormat();
   const [sectionId, setSectionId] = useState(initialSectionId ?? "");
   const [termId, setTermId] = useState("");
-  const { data, failed, reload } = useApiData<StudentPerformance>(`/scores/students/${studentId}`, { section_id: sectionId || undefined, term_id: termId || undefined });
+  const { data, failed, reload } = useApiData<StudentPerformance>(`/scores/students/${studentId}`, {
+    section_id: sectionId || undefined,
+    term_id: termId || undefined,
+  });
   const gpa = (value: number) => format.number(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const pct = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `${format.number(value)}%`);
-  const day = (date: string) => format.date(`${date}T00:00:00Z`, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const pct = (value: number | null | undefined) =>
+    value === null || value === undefined ? "—" : `${format.number(value)}%`;
+  const day = (date: string) =>
+    format.date(`${date}T00:00:00Z`, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
   if (failed !== null) return <ErrorState title={t("loadFailed")} onRetry={reload} />;
   if (!data) {
@@ -36,12 +60,39 @@ const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { 
   }
 
   const subjectColumns: TableColumn<SubjectScoreLine>[] = [
-    { key: "subject", header: t("columns.subject"), cell: (row) => row.subject.name, sortValue: (row) => row.subject.name },
-    { key: "score", header: t("columns.score"), align: "right", cell: (row) => pct(row.score_pct), sortValue: (row) => row.score_pct ?? -1 },
-    { key: "grade", header: t("columns.grade"), cell: (row) => (row.grade ? `${row.grade.grade} (${gpa(row.grade.gpa)})` : "—") },
+    {
+      key: "subject",
+      header: t("columns.subject"),
+      cell: (row) => row.subject.name,
+      sortValue: (row) => row.subject.name,
+    },
+    {
+      key: "score",
+      header: t("columns.score"),
+      align: "right",
+      cell: (row) => pct(row.score_pct),
+      sortValue: (row) => row.score_pct ?? -1,
+    },
+    {
+      key: "grade",
+      header: t("columns.grade"),
+      cell: (row) => (row.grade ? `${row.grade.grade} (${gpa(row.grade.gpa)})` : "—"),
+    },
     { key: "exams", header: t("parts.exams"), align: "right", cell: (row) => pct(row.exams_pct), hideOnMobile: true },
-    { key: "homework", header: t("parts.homework"), align: "right", cell: (row) => pct(row.homework_pct), hideOnMobile: true },
-    { key: "behaviour", header: t("parts.behaviour"), align: "right", cell: (row) => pct(row.behaviour_pct), hideOnMobile: true },
+    {
+      key: "homework",
+      header: t("parts.homework"),
+      align: "right",
+      cell: (row) => pct(row.homework_pct),
+      hideOnMobile: true,
+    },
+    {
+      key: "behaviour",
+      header: t("parts.behaviour"),
+      align: "right",
+      cell: (row) => pct(row.behaviour_pct),
+      hideOnMobile: true,
+    },
   ];
   const examColumns: TableColumn<StudentPerformance["exams"][number]>[] = [
     { key: "name", header: t("columns.name"), cell: (row) => row.name, sortValue: (row) => row.name },
@@ -52,7 +103,12 @@ const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { 
       key: "marks",
       header: t("columns.marks"),
       align: "right",
-      cell: (row) => (row.is_absent ? <StatusPill tone="neutral">{t("absent")}</StatusPill> : `${format.number(row.marks ?? 0)}/${format.number(row.total)} · ${pct(row.percent)}`),
+      cell: (row) =>
+        row.is_absent ? (
+          <StatusPill tone="neutral">{t("absent")}</StatusPill>
+        ) : (
+          `${format.number(row.marks ?? 0)}/${format.number(row.total)} · ${pct(row.percent)}`
+        ),
       sortValue: (row) => row.percent ?? -1,
     },
   ];
@@ -78,12 +134,19 @@ const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { 
   ];
   const sectionLabel = (s: { name: string; class_name: string }) => `${s.class_name} ${s.name}`.trim();
   const trend = data.trend.filter((point) => point.score_pct !== null);
+  // A teacher of some of the section's subjects sees those only: no overall score, position or trend.
+  const ownSubjects = data.view === "OWN_SUBJECTS";
 
   return (
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader
         title={own ? t("myTitle") : data.student.full_name}
-        description={[own ? null : data.student.roll_no ? t("roll", { roll: data.student.roll_no }) : null, sectionLabel(data.section), data.section.session.name, data.period.term?.name ?? t("wholeSession")]
+        description={[
+          own ? null : data.student.roll_no ? t("roll", { roll: data.student.roll_no }) : null,
+          sectionLabel(data.section),
+          data.section.session.name,
+          data.period.term?.name ?? t("wholeSession"),
+        ]
           .filter(Boolean)
           .join(" · ")}
       />
@@ -113,22 +176,41 @@ const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { 
         ) : null}
       </div>
       {data.published_only ? <p className="text-body-sm text-ink-muted">{t("publishedOnly")}</p> : null}
+      {ownSubjects ? <p className="text-body-sm text-ink-muted">{t("ownSubjectsNote")}</p> : null}
       {data.at_risk.length ? (
         <div className="flex flex-wrap gap-2" aria-label={t("atRiskTitle")}>
           {data.at_risk.map((reason) => (
             <StatusPill key={reason} tone="warning">
-              {t(`risk.${reason}`, { score: pct(data.overall.score_pct), attendance: pct(data.attendance.attendance_pct), missing: format.number(data.homework.missing) })}
+              {t(`risk.${reason}`, {
+                score: pct(data.overall.score_pct),
+                attendance: pct(data.attendance.attendance_pct),
+                missing: format.number(data.homework.missing),
+              })}
             </StatusPill>
           ))}
         </div>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatTile label={t("overall")} value={data.overall.score_pct === null ? "—" : `${pct(data.overall.score_pct)}${data.overall.grade ? ` · ${data.overall.grade.grade}` : ""}`} />
-        <StatTile label={t("gpa")} value={data.overall.grade ? gpa(data.overall.grade.gpa) : "—"} />
-        <StatTile label={t("position")} value={data.position ? t("positionOf", { position: data.position, size: data.class_size }) : "—"} />
+      <div className={ownSubjects ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-3 lg:grid-cols-6"}>
+        {ownSubjects ? null : (
+          <>
+            <StatTile
+              label={t("overall")}
+              value={
+                data.overall.score_pct === null
+                  ? "—"
+                  : `${pct(data.overall.score_pct)}${data.overall.grade ? ` · ${data.overall.grade.grade}` : ""}`
+              }
+            />
+            <StatTile label={t("gpa")} value={data.overall.grade ? gpa(data.overall.grade.gpa) : "—"} />
+            <StatTile
+              label={t("position")}
+              value={data.position ? t("positionOf", { position: data.position, size: data.class_size }) : "—"}
+            />
+          </>
+        )}
         <StatTile label={t("parts.attendance")} value={pct(data.attendance.attendance_pct)} />
         <StatTile label={t("onTime")} value={pct(data.homework.on_time_pct)} />
-        <StatTile label={t("parts.behaviour")} value={pct(data.overall.behaviour_pct)} />
+        {ownSubjects ? null : <StatTile label={t("parts.behaviour")} value={pct(data.overall.behaviour_pct)} />}
       </div>
       <Card flush>
         <Table
@@ -147,35 +229,73 @@ const StudentPerformanceView = ({ studentId, initialSectionId, own = false }: { 
           ) : (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-body-sm">
               <dt className="font-medium text-ink">{t("strongest")}</dt>
-              <dd className="text-ink">{data.strengths.map((s) => `${s.subject.name} ${pct(s.score_pct)}`).join(", ")}</dd>
+              <dd className="text-ink">
+                {data.strengths.map((s) => `${s.subject.name} ${pct(s.score_pct)}`).join(", ")}
+              </dd>
               <dt className="font-medium text-ink">{t("weakest")}</dt>
-              <dd className="text-ink">{data.weaknesses.length ? data.weaknesses.map((s) => `${s.subject.name} ${pct(s.score_pct)}`).join(", ") : "—"}</dd>
+              <dd className="text-ink">
+                {data.weaknesses.length
+                  ? data.weaknesses.map((s) => `${s.subject.name} ${pct(s.score_pct)}`).join(", ")
+                  : "—"}
+              </dd>
             </dl>
           )}
         </Card>
-        <Card title={t("termTrendTitle")}>
-          {trend.length < 2 ? (
-            <p className="text-body-sm text-ink-muted">{trend.length ? t("trendOne", { term: trend[0].term.name, score: pct(trend[0].score_pct) }) : t("trendNone")}</p>
-          ) : (
-            <figure className="h-44" aria-label={t("termTrendChart", { terms: trend.map((p) => `${p.term.name} ${pct(p.score_pct)}`).join(", ") })}>
-              <LineChart responsive style={{ width: "100%", height: "100%" }} data={trend.map((p) => ({ name: p.term.name, score: p.score_pct }))} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
-                <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={{ stroke: chartColors.grid }} />
-                <YAxis domain={[0, 100]} tick={axisTick} tickLine={false} axisLine={false} width="auto" tickFormatter={(value: number) => format.number(value)} />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    const point = active ? (payload?.[0]?.payload as { name: string; score: number } | undefined) : undefined;
-                    return point ? <ChartTooltip title={pct(point.score)} detail={point.name} /> : null;
-                  }}
-                />
-                <Line dataKey="score" stroke={chartColors.primary} strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </figure>
-          )}
-        </Card>
+        {ownSubjects ? null : (
+          <Card title={t("termTrendTitle")}>
+            {trend.length < 2 ? (
+              <p className="text-body-sm text-ink-muted">
+                {trend.length
+                  ? t("trendOne", { term: trend[0].term.name, score: pct(trend[0].score_pct) })
+                  : t("trendNone")}
+              </p>
+            ) : (
+              <figure
+                className="h-44"
+                aria-label={t("termTrendChart", {
+                  terms: trend.map((p) => `${p.term.name} ${pct(p.score_pct)}`).join(", "),
+                })}
+              >
+                <LineChart
+                  responsive
+                  style={{ width: "100%", height: "100%" }}
+                  data={trend.map((p) => ({ name: p.term.name, score: p.score_pct }))}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} vertical={false} />
+                  <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={{ stroke: chartColors.grid }} />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={axisTick}
+                    tickLine={false}
+                    axisLine={false}
+                    width="auto"
+                    tickFormatter={(value: number) => format.number(value)}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      const point = active
+                        ? (payload?.[0]?.payload as { name: string; score: number } | undefined)
+                        : undefined;
+                      return point ? <ChartTooltip title={pct(point.score)} detail={point.name} /> : null;
+                    }}
+                  />
+                  <Line dataKey="score" stroke={chartColors.primary} strokeWidth={2} dot={{ r: 3 }} />
+                </LineChart>
+              </figure>
+            )}
+          </Card>
+        )}
       </div>
       <Card title={t("examsTitle")} flush>
-        <Table caption={t("examsTitle")} columns={examColumns} rows={data.exams} getRowId={(row) => `${row.kind}:${row.id}`} defaultSort={{ key: "date", direction: "desc" }} empty={<EmptyState title={t("noExams")} />} />
+        <Table
+          caption={t("examsTitle")}
+          columns={examColumns}
+          rows={data.exams}
+          getRowId={(row) => `${row.kind}:${row.id}`}
+          defaultSort={{ key: "date", direction: "desc" }}
+          empty={<EmptyState title={t("noExams")} />}
+        />
       </Card>
       <Card title={t("homeworkTitle")} flush>
         <Table

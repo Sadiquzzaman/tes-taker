@@ -3,6 +3,8 @@ export const HOMEWORK_ERRORS = {
   /** Only staff of the workspace manage homework; a teacher only for subject classes they teach. */
   NOT_ALLOWED: 'HOMEWORK_NOT_ALLOWED',
   NOT_FOUND: 'HOMEWORK_NOT_FOUND',
+  /** A class teacher sees other subjects' homework of their section, but only its teachers change it. */
+  READ_ONLY: 'HOMEWORK_READ_ONLY',
   /** No subject class given, one not found or not taught by the teacher. */
   TARGETS_INVALID: 'HOMEWORK_TARGETS_INVALID',
   /** The subject classes are of different subjects or sessions. */

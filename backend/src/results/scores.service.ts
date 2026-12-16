@@ -87,7 +87,15 @@ export interface SectionScores {
   subjects: { id: string; name: string }[];
   exams: ExamSummary[];
   students: StudentScore[];
+  /**
+   * FULL for owners, admins, staff and the section's class teacher; OWN_SUBJECTS for a teacher who
+   * only teaches some of its subjects: just those subjects, with no overall score, grade, position
+   * or at-risk (attendance stays, as the section shares it).
+   */
+  view: ScoreView;
 }
+
+export type ScoreView = 'FULL' | 'OWN_SUBJECTS';
 
 export interface StudentExamItem {
   id: string;
@@ -126,10 +134,12 @@ export interface StudentPerformance {
   weaknesses: SubjectLine[];
   /** Results only students can see (published), as on their own page. */
   published_only: boolean;
+  /** As on the section's scores: OWN_SUBJECTS for a teacher of some of its subjects only. */
+  view: ScoreView;
 }
 
 /** A student's page before it is fitted to who reads it (history, position, at risk). */
-export type SectionPage = Omit<StudentPerformance, 'sections' | 'published_only'>;
+export type SectionPage = Omit<StudentPerformance, 'sections' | 'published_only' | 'view'>;
 
 /** An exam result as the scores count it: online or on paper. */
 interface ExamFact {
@@ -213,10 +223,16 @@ export class ScoresService {
     tenant: Tenant,
     userId: string,
     sessionId?: string,
+    fullOnly = false,
   ): Promise<{ session: { id: string; name: string; closed: boolean }; terms: { id: string; name: string }[]; sections: { id: string; name: string; class_name: string }[] }> {
     this.staffOnly(tenant);
     const { session, sections } = await this.sections.listWithClasses(sessionId);
-    const mine = MANAGERS.includes(tenant.memberRole) ? null : await this.sections.sectionIdsTaughtBy(tenant.organizationId, session.id, userId);
+    // fullOnly (report cards): a teacher only the sections where they are the class teacher.
+    const mine = MANAGERS.includes(tenant.memberRole)
+      ? null
+      : fullOnly
+        ? new Set(await this.sections.classTeacherSectionIds(tenant.organizationId, userId))
+        : await this.sections.sectionIdsTaughtBy(tenant.organizationId, session.id, userId);
     const terms = await this.sessions.termsOf(tenant.organizationId, session.id);
     return {
       session: { id: session.id, name: session.name, closed: session.status === AcademicSessionStatusEnum.CLOSED },
@@ -279,24 +295,28 @@ export class ScoresService {
   async section(tenant: Tenant, userId: string, sectionId: string, termId?: string): Promise<SectionScores> {
     this.staffOnly(tenant);
     const section = await this.staffSection(tenant, userId, sectionId);
-    return this.compute(tenant.organizationId, section.id, termId, false);
+    return this.compute(tenant.organizationId, section.id, termId, false, await this.subjectScope(tenant, userId, section));
   }
 
   /**
    * A section's scores, with no access check (the caller checks). `published` keeps only results
    * the students can already see (their own page, report cards).
    */
-  async compute(organizationId: string, sectionId: string, termId: string | undefined, published: boolean): Promise<SectionScores> {
-    const ctx = await this.context(organizationId, sectionId, termId);
+  async compute(organizationId: string, sectionId: string, termId: string | undefined, published: boolean, onlySubjects: Set<string> | null = null): Promise<SectionScores> {
+    const ctx = this.narrowContext(await this.context(organizationId, sectionId, termId), onlySubjects);
     const roster = await this.sections.sectionResultsRoster(organizationId, ctx.section.id);
-    const facts = await this.facts(ctx, roster.map((s) => s.student_id), published);
+    const facts = this.narrowFacts(ctx, await this.facts(ctx, roster.map((s) => s.student_id), published), onlySubjects);
     const students: StudentScore[] = roster.map((student) => ({
       student: { id: student.student_id, full_name: student.full_name, roll_no: student.roll_no },
       ...this.score(ctx, facts, student.student_id),
       position: null,
     }));
-    const ranked = positions(students.map((s) => ({ id: s.student.id, score: s.overall.score_pct, exams: s.overall.exams_pct })));
-    for (const student of students) student.position = ranked.get(student.student.id) ?? null;
+    if (onlySubjects) {
+      for (const student of students) this.hideWhole(student);
+    } else {
+      const ranked = positions(students.map((s) => ({ id: s.student.id, score: s.overall.score_pct, exams: s.overall.exams_pct })));
+      for (const student of students) student.position = ranked.get(student.student.id) ?? null;
+    }
 
     const byExam = new Map<string, ExamFact[]>();
     for (const fact of facts.exams) byExam.set(`${fact.kind}:${fact.exam_id}`, [...(byExam.get(`${fact.kind}:${fact.exam_id}`) ?? []), fact]);
@@ -315,6 +335,7 @@ export class ScoresService {
       subjects: ctx.offerings.map((o) => o.subject),
       exams,
       students,
+      view: onlySubjects ? 'OWN_SUBJECTS' : 'FULL',
     };
   }
 
@@ -332,9 +353,9 @@ export class ScoresService {
     if (history.length === 0) throw new NotFoundException({ message: 'Student not found', code: RESULTS_ERRORS.NOT_FOUND });
     const chosen = sectionId ? history.find((s) => s.id === sectionId) : (history.find((s) => s.session?.status !== AcademicSessionStatusEnum.CLOSED) ?? history[0]);
     if (!chosen) throw new NotFoundException({ message: 'Section not found', code: RESULTS_ERRORS.NOT_FOUND });
-    if (!self) await this.staffSection(tenant, userId, chosen.id);
+    const onlySubjects = self ? null : await this.subjectScope(tenant, userId, await this.staffSection(tenant, userId, chosen.id));
 
-    const { pages, show_rank } = await this.pages(organizationId, chosen.id, termId, self, [studentId]);
+    const { pages, show_rank } = await this.pages(organizationId, chosen.id, termId, self, [studentId], onlySubjects);
     const page = pages.get(studentId);
     if (!page) throw new NotFoundException({ message: 'Student not found', code: RESULTS_ERRORS.NOT_FOUND });
     return {
@@ -343,6 +364,7 @@ export class ScoresService {
       position: !self || show_rank ? page.position : null,
       at_risk: self ? [] : page.at_risk,
       published_only: self,
+      view: onlySubjects ? 'OWN_SUBJECTS' : 'FULL',
     };
   }
 
@@ -356,14 +378,16 @@ export class ScoresService {
     termId: string | undefined,
     published: boolean,
     only?: string[],
+    onlySubjects: Set<string> | null = null,
   ): Promise<{ pages: Map<string, SectionPage>; show_rank: boolean; scores: SectionScores }> {
-    const scores = await this.compute(organizationId, sectionId, termId, published);
-    const ctx = await this.context(organizationId, sectionId, termId);
+    const scores = await this.compute(organizationId, sectionId, termId, published, onlySubjects);
+    const ctx = this.narrowContext(await this.context(organizationId, sectionId, termId), onlySubjects);
     const ids = only ?? scores.students.map((s) => s.student.id);
-    const facts = await this.facts(ctx, ids, published);
+    const facts = this.narrowFacts(ctx, await this.facts(ctx, ids, published), onlySubjects);
     const subjectOf = (id: string | null) => ctx.offerings.find((o) => o.subject.id === id)?.subject ?? null;
     const trends = new Map<string, StudentPerformance['trend']>(ids.map((id) => [id, []]));
-    for (const term of ctx.terms) {
+    // The trend is of the overall score, which a teacher of some subjects only does not see.
+    for (const term of onlySubjects ? [] : ctx.terms) {
       const termCtx = await this.context(organizationId, sectionId, term.id);
       const termFacts = await this.facts(termCtx, ids, published);
       for (const id of ids) trends.get(id)!.push({ term: { id: term.id, name: term.name }, score_pct: this.score(termCtx, termFacts, id).overall.score_pct });
@@ -411,6 +435,39 @@ export class ScoresService {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  /**
+   * Which subjects of a section the caller sees: all (null) for owners, admins, staff and the
+   * section's class teacher; otherwise only the subjects they teach there.
+   */
+  private async subjectScope(tenant: Tenant, userId: string, section: SectionEntity): Promise<Set<string> | null> {
+    if (MANAGERS.includes(tenant.memberRole)) return null;
+    if ((await this.sections.classTeacherSectionIds(tenant.organizationId, userId)).includes(section.id)) return null;
+    return this.sections.subjectIdsTaughtInSection(tenant.organizationId, section.id, userId);
+  }
+
+  private narrowContext(ctx: Context, onlySubjects: Set<string> | null): Context {
+    return onlySubjects ? { ...ctx, offerings: ctx.offerings.filter((o) => onlySubjects.has(o.subject.id)) } : ctx;
+  }
+
+  /** Keeps only the facts of the subjects shown (exams and homework without a subject go too). */
+  private narrowFacts(ctx: Context, facts: Facts, onlySubjects: Set<string> | null): Facts {
+    if (!onlySubjects) return facts;
+    const offeringIds = new Set(ctx.offerings.map((o) => o.id));
+    return {
+      exams: facts.exams.filter((f) => f.subject_id !== null && onlySubjects.has(f.subject_id)),
+      homework: facts.homework.filter((w) => w.subject_id !== null && onlySubjects.has(w.subject_id)),
+      attendance: facts.attendance,
+      behaviour: facts.behaviour.filter((r) => offeringIds.has(r.offering_id)),
+    };
+  }
+
+  /** Drops what spans every subject: the overall score and grade, position and at-risk. */
+  private hideWhole(student: StudentScore): void {
+    student.overall = { exams_pct: null, homework_pct: null, attendance_pct: student.overall.attendance_pct, behaviour_pct: null, score_pct: null, grade: null, counts: { exams: 0, homework: 0, ratings: 0 } };
+    student.position = null;
+    student.at_risk = [];
+  }
 
   private async context(organizationId: string, sectionId: string, termId: string | undefined): Promise<Context> {
     const [section] = await this.sections.findSectionsWithClasses(organizationId, [sectionId]);
@@ -521,6 +578,18 @@ export class ScoresService {
     const [section] = await this.sections.findSectionsWithClasses(tenant.organizationId, [sectionId]);
     if (!section || !section.session) throw new NotFoundException({ message: 'Section not found', code: RESULTS_ERRORS.NOT_FOUND });
     if (!MANAGERS.includes(tenant.memberRole) && !(await this.sections.sectionIdsTaughtBy(tenant.organizationId, section.session_id, userId)).has(section.id)) {
+      throw new NotFoundException({ message: 'Section not found', code: RESULTS_ERRORS.NOT_FOUND });
+    }
+    return section;
+  }
+
+  /**
+   * A section whose every subject the caller sees (report cards): any for owners, admins and staff;
+   * a teacher only where they are the class teacher (404 otherwise, as for a section they don't teach).
+   */
+  async fullSection(tenant: Tenant, userId: string, sectionId: string): Promise<SectionEntity> {
+    const section = await this.staffSection(tenant, userId, sectionId);
+    if (!MANAGERS.includes(tenant.memberRole) && !(await this.sections.classTeacherSectionIds(tenant.organizationId, userId)).includes(section.id)) {
       throw new NotFoundException({ message: 'Section not found', code: RESULTS_ERRORS.NOT_FOUND });
     }
     return section;

@@ -26,7 +26,15 @@ import ShareIconSVG from "../svg/ShareIconSVG";
 const STATUS_TONE = { ongoing: "success", pending: "info", completed: "neutral" } as const;
 
 /** A test in a list: status, subject, participation, schedule, and the next action for this role. */
-const TestCard = ({ from = "", testData, role = "TEACHER" }: { from?: string; testData: TestListItem; role?: RoleUserType }) => {
+const TestCard = ({
+  from = "",
+  testData,
+  role = "TEACHER",
+}: {
+  from?: string;
+  testData: TestListItem;
+  role?: RoleUserType;
+}) => {
   const t = useTranslations("tests");
   const format = useFormat();
   const dispatch = useAppDispatch();
@@ -42,23 +50,36 @@ const TestCard = ({ from = "", testData, role = "TEACHER" }: { from?: string; te
   const isTeacher = role === "TEACHER";
   const status = testData.status;
   const currentUserId = getStoredUser()?.id;
-  const canGrade = isTeacher && isTeacherExamListItem(testData) && Boolean(currentUserId) && testData.created_by === currentUserId;
+  const canGrade =
+    isTeacher && isTeacherExamListItem(testData) && Boolean(currentUserId) && testData.created_by === currentUserId;
   const canStudentDownload = Boolean(endAt && renderedAt > new Date(endAt).getTime());
   const showDownload = isTeacher || (isStudent && canStudentDownload);
   const progress = participantCount > 0 ? Math.round((submittedCount / participantCount) * 100) : 0;
   const isDisabled = isTeacher && "is_active" in testData && testData.is_active === 0;
+  // A class teacher reads another teacher's test of their section, and its results.
+  const viewOnly = isTeacher && isTeacherExamListItem(testData) && testData.view_only === true;
 
   const startTest = () => {
     sessionStorage.setItem("testId", testData.id);
     router.push("/test/permissions");
   };
 
-  const primaryHref = isTeacher ? `/tests/${testData.id}` : status === "completed" ? `/tests/${testData.id}/results` : null;
+  const primaryHref = isTeacher
+    ? `/tests/${testData.id}`
+    : status === "completed"
+      ? `/tests/${testData.id}/results`
+      : null;
   const primaryLabel = !isTeacher && status === "completed" ? t("card.results") : t("card.details");
 
   const facts = [
-    ...(from === "testList" ? [{ key: "audience", label: t("card.audience"), value: getTestAudienceLabel(testData) }] : []),
-    { key: "subject", label: category === "ielts" ? t("card.modules") : t("card.subject"), value: getTestSubjectLabel(testData) },
+    ...(from === "testList"
+      ? [{ key: "audience", label: t("card.audience"), value: getTestAudienceLabel(testData) }]
+      : []),
+    {
+      key: "subject",
+      label: category === "ielts" ? t("card.modules") : t("card.subject"),
+      value: getTestSubjectLabel(testData),
+    },
     { key: "participants", label: t("card.participants"), value: format.number(participantCount) },
     { key: "submitted", label: t("card.submitted"), value: format.number(submittedCount) },
   ];
@@ -69,6 +90,7 @@ const TestCard = ({ from = "", testData, role = "TEACHER" }: { from?: string; te
         <h3 className="min-w-0 flex-1 text-title-sm font-semibold text-ink">{testData.test_name}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
           {category ? <Badge tone="primary">{t(`category.${category}`)}</Badge> : null}
+          {viewOnly ? <Badge tone="neutral">{t("viewOnly")}</Badge> : null}
           {isTeacher && "is_active" in testData ? (
             <Badge tone={isDisabled ? "danger" : "neutral"}>{isDisabled ? t("disabled") : t("enabled")}</Badge>
           ) : null}
@@ -108,7 +130,7 @@ const TestCard = ({ from = "", testData, role = "TEACHER" }: { from?: string; te
           {startAt && endAt ? `${format.dateTime(startAt)} – ${format.dateTime(endAt)}` : t("card.noSchedule")}
         </p>
         <div className="flex items-center gap-1">
-          {from === "testList" && isTeacher && isTeacherExamListItem(testData) ? (
+          {from === "testList" && isTeacher && isTeacherExamListItem(testData) && !viewOnly ? (
             <IconButton
               size="sm"
               label={t("card.share")}
@@ -125,9 +147,12 @@ const TestCard = ({ from = "", testData, role = "TEACHER" }: { from?: string; te
               onClick={() => void download(testData.id, testData.test_name)}
             />
           ) : null}
-          {canGrade ? (
-            <NextLink href={`/grading/details/${testData.id}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-              {t("card.grade")}
+          {canGrade || (viewOnly && status === "completed") ? (
+            <NextLink
+              href={`/grading/details/${testData.id}`}
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
+            >
+              {canGrade ? t("card.grade") : t("card.results")}
             </NextLink>
           ) : null}
           {isStudent && status === "ongoing" ? (

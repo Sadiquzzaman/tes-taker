@@ -60,6 +60,7 @@ describe('StudentExamService.autoSubmitExpired', () => {
       { record: jest.fn() } as never, // audit
       {} as never, // gradingScales
       { record: jest.fn() } as never, // proctoringEvents
+      {} as never, // readAccess
     );
     completeSubmission = jest
       .spyOn(service as unknown as Record<string, () => Promise<unknown>>, 'completeSubmission')

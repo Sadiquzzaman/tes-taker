@@ -125,6 +125,45 @@ describe("class dashboard (PRF-07)", () => {
   });
 });
 
+describe("a teacher of some subjects only", () => {
+  const own = (score: number, position: number | null) => ({
+    ...row(score === 70 ? "st1" : "st2", score === 70 ? "Mitu Das" : "Rafi Ahmed", score, 0),
+    overall: line(null, { exams_pct: null, homework_pct: null, behaviour_pct: null, attendance_pct: 95, counts: { exams: 0, homework: 0, ratings: 0 } }),
+    subjects: [{ subject: { id: "eng", name: "English" }, ...line(score) }],
+    position,
+  });
+  const ownSection: SectionScores = { ...section, view: "OWN_SUBJECTS", subjects: [{ id: "eng", name: "English" }], exams: [section.exams[1]], students: [own(70, null), own(50, null)] };
+
+  it("shows their subject's scores without positions, at-risk or the whole section's score", async () => {
+    get.mockImplementation((url: string) =>
+      url.endsWith("/scores/sections")
+        ? ok({ session: { id: "s1", name: "2026", closed: false }, terms: [], sections: [{ id: "sa", name: "A", class_name: "Class 6" }] })
+        : url.endsWith("/scores/sections/sa")
+          ? ok(ownSection)
+          : ok([]),
+    );
+    renderApp(<PerformancePage />);
+    const table = within(await screen.findByRole("table", { name: "Scores in Class 6 A" }));
+    expect(screen.getByText(/You see only the subjects you teach here/)).toBeTruthy();
+    expect(table.queryByRole("columnheader", { name: /^#|Position/ })).toBeNull();
+    expect(screen.queryByText("At risk")).toBeNull();
+    // English is chosen by itself; there is no "All subjects".
+    expect((screen.getByLabelText("Subject") as HTMLSelectElement).value).toBe("eng");
+    expect(screen.queryByRole("option", { name: "All subjects" })).toBeNull();
+    expect(tile("Highest")).toContain("70%");
+  });
+
+  it("shows a student's page without the overall score, position or trend", async () => {
+    get.mockImplementation(() => ok(performance({ view: "OWN_SUBJECTS", overall: line(null, { attendance_pct: 95 }), position: null, trend: [], subjects: [ownSection.students[0].subjects[0]] })));
+    renderApp(<StudentPerformanceView studentId="st1" initialSectionId="sa" />);
+    expect(await screen.findByRole("heading", { name: "Mitu Das" })).toBeTruthy();
+    expect(screen.getByText(/You see only the subjects you teach here/)).toBeTruthy();
+    expect(screen.queryByText("Overall")).toBeNull();
+    expect(screen.queryByText("Position")).toBeNull();
+    expect(tile("Attendance")).toContain("95%");
+  });
+});
+
 describe("whole school (PRF-08)", () => {
   it("shows owners every section and subject, and opens a section", async () => {
     memberRole = "OWNER";

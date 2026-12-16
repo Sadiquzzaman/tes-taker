@@ -1,6 +1,6 @@
 import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtPayloadInterface } from 'src/auth/interfaces/jwt-payload.interface';
 import { UserPayload } from 'src/common/decorators/user-payload.decorator';
 import { Tenant, TenantContext } from 'src/common/tenancy/tenant-context';
@@ -63,8 +63,9 @@ export class ScoresController {
 
   @Get('sections')
   @ApiOperation({ summary: "The sections of a session whose scores you see (owners, admins and staff all; a teacher the ones they look after), with the session's terms" })
-  async sections(@Query() query: ScoreWeightsQueryDto, @UserPayload() user: JwtPayloadInterface) {
-    return { message: 'Sections retrieved successfully', payload: await this.scores.visibleSections(workspace(), user.id, query.session_id) };
+  @ApiQuery({ name: 'full', required: false, description: 'true: only sections whose every subject you see (report cards): all for managers, a teacher those they are class teacher of' })
+  async sections(@Query() query: ScoreWeightsQueryDto, @Query('full') full: string | undefined, @UserPayload() user: JwtPayloadInterface) {
+    return { message: 'Sections retrieved successfully', payload: await this.scores.visibleSections(workspace(), user.id, query.session_id, full === 'true') };
   }
 
   @Get('students/:id')

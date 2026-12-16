@@ -246,10 +246,12 @@ export class BehaviourService {
     if (tenant.viaEnrolment || ![...MANAGERS, TEACHER].includes(tenant.memberRole)) this.notAllowed();
     const [found] = await this.sections.offeringsWithTeachers(tenant.organizationId, [offeringId]);
     if (!found) throw new NotFoundException({ message: 'Subject class not found', code: RESULTS_ERRORS.NOT_FOUND });
-    if (!MANAGERS.includes(tenant.memberRole) && !found.teacherIds.includes(userId)) {
+    const teaches = MANAGERS.includes(tenant.memberRole) || found.teacherIds.includes(userId);
+    // The section's class teacher sees every subject's ratings, but only its teachers rate.
+    if (!teaches && !(await this.sections.offeringIdsVisibleTo(tenant.organizationId, userId)).includes(offeringId)) {
       throw new NotFoundException({ message: 'Subject class not found', code: RESULTS_ERRORS.NOT_FOUND });
     }
-    return { offering: found.offering, canEdit: found.offering.session?.status !== AcademicSessionStatusEnum.CLOSED };
+    return { offering: found.offering, canEdit: teaches && found.offering.session?.status !== AcademicSessionStatusEnum.CLOSED };
   }
 
   private notAllowed(): never {
