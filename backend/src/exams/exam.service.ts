@@ -11,6 +11,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ExamReadAccessService, ExamReadScope } from './exam-read-access.service';
 import { DataSource, DeepPartial, EntityManager, Repository, In, WhereExpressionBuilder } from 'typeorm';
 import { buildResponseOptionId } from './utils/exam-option-ids.util';
 import { ExamEntity, ExamTypeEnum } from './entities/exam.entity';
@@ -171,6 +172,7 @@ export class ExamService {
     private readonly sessionRepo: Repository<AcademicSessionEntity>,
     private readonly audit: AuditService,
     private readonly gradingScales: GradingScaleService,
+    private readonly readAccess: ExamReadAccessService,
   ) {}
 
   private async assertOrgWizardClassAndSubject(
@@ -1212,10 +1214,15 @@ export class ExamService {
         orgContext.memberRole === OrganizationMemberRoleEnum.OWNER ||
         orgContext.memberRole === OrganizationMemberRoleEnum.ADMIN;
 
+      // A class teacher also sees, read-only, the tests that reach their sections (17 Dec 2026).
+      const classTeacherExamIds = isOwnerOrAdmin ? [] : await this.classTeacherExamIds(orgContext.organizationId, jwtPayload);
       exams = await this.examRepo.find({
         where: isOwnerOrAdmin
           ? { organization_id: orgContext.organizationId }
-          : { organization_id: orgContext.organizationId, created_by: jwtPayload.id },
+          : [
+              { organization_id: orgContext.organizationId, created_by: jwtPayload.id },
+              ...(classTeacherExamIds.length ? [{ organization_id: orgContext.organizationId, id: In(classTeacherExamIds) }] : []),
+            ],
         relations: [
           'questions',
           'questionSections',
@@ -1246,11 +1253,65 @@ export class ExamService {
       });
     }
 
+    return this.withReadScopes(exams, jwtPayload);
+  }
+
+  /**
+   * Tests of the caller's organisation that reach a section they are class teacher of (and that
+   * someone else made): they read these, and their section's results, without changing them.
+   */
+  private async classTeacherExamIds(organizationId: string, jwtPayload: JwtPayloadInterface): Promise<string[]> {
+    const sections = await this.readAccess.classTeacherSections(jwtPayload);
+    if (sections.length === 0) return [];
+    const candidates = await this.examRepo.find({
+      where: { organization_id: organizationId, class_id: In([...new Set(sections.map((section) => section.class_id))]) },
+      select: ['id', 'class_id', 'session_id', 'offering_id', 'organization_id', 'created_by'],
+    });
+    return candidates.filter((exam) => exam.created_by !== jwtPayload.id && this.readAccess.sectionsReached(exam, sections).length > 0).map((exam) => exam.id);
+  }
+
+  /** List items with `view_only`, and a class teacher's counts limited to their section's students. */
+  private async withReadScopes(exams: ExamEntity[], jwtPayload: JwtPayloadInterface) {
     const metrics = await this.loadExamListMetrics(exams);
-    return exams.map((exam) => ({
-      ...this.formatExamResponse(exam, { includeCorrectAnswers: true }),
-      ...metrics.get(exam.id)!,
-    }));
+    const scopes = await this.readScopes(exams, jwtPayload);
+    return Promise.all(
+      exams.map(async (exam) => {
+        const scope = scopes.get(exam.id)!;
+        return {
+          ...this.formatExamResponse(exam, { includeCorrectAnswers: true }),
+          ...(scope.students ? await this.sectionMetrics(exam, scope.students) : metrics.get(exam.id)!),
+          view_only: scope.view_only,
+        };
+      }),
+    );
+  }
+
+  /** Each test's read scope for a list (exams the caller may not see are not expected here). */
+  private async readScopes(exams: ExamEntity[], jwtPayload: JwtPayloadInterface): Promise<Map<string, ExamReadScope>> {
+    const out = new Map<string, ExamReadScope>();
+    const others = exams.filter((exam) => !this.readAccess.canManage(exam, jwtPayload));
+    const sections = others.length ? await this.readAccess.classTeacherSections(jwtPayload) : [];
+    for (const exam of exams) {
+      if (!others.includes(exam)) {
+        out.set(exam.id, { view_only: false, students: null });
+        continue;
+      }
+      const reached = this.readAccess.sectionsReached(exam, sections);
+      out.set(exam.id, { view_only: true, students: await this.readAccess.studentsOfSections(exam, reached) });
+    }
+    return out;
+  }
+
+  /** A test's participants and hand-ins among some students (a class teacher's section). */
+  private async sectionMetrics(exam: ExamEntity, students: Set<string>): Promise<ExamListMetrics> {
+    const excluded = new Set((exam.excluded_students ?? []).map((student) => student.id));
+    const audience = (await examClassAudience(this.enrolmentRepo, exam)).filter((row) => row.student_id && students.has(row.student_id) && !excluded.has(row.student_id));
+    const submitted = students.size
+      ? await this.submissionRepo.count({
+          where: { exam_id: exam.id, student_id: In([...students]), status: In([ExamSubmissionStatusEnum.SUBMITTED, ExamSubmissionStatusEnum.AUTO_SUBMITTED]) },
+        })
+      : 0;
+    return { participant_count: new Set(audience.map((row) => row.student_id)).size, submitted_count: submitted };
   }
 
   async findAllAdmin() {
@@ -1293,18 +1354,17 @@ export class ExamService {
       order: { created_at: 'DESC' },
     });
     const isAdmin = jwtPayload.role === RolesEnum.ADMIN || jwtPayload.role === RolesEnum.SUPER_ADMIN;
+    const sections = isAdmin ? [] : await this.readAccess.classTeacherSections(jwtPayload);
     const visible = isAdmin
       ? classExams
       : await Promise.all(
-          classExams.map((exam) =>
-            this.organizationAccessService.canMonitorExam(exam, jwtPayload.id, orgContext),
+          classExams.map(
+            async (exam) =>
+              (await this.organizationAccessService.canMonitorExam(exam, jwtPayload.id, orgContext)) ||
+              (exam.organization_id === orgContext?.organizationId && this.readAccess.sectionsReached(exam, sections).length > 0),
           ),
         ).then((allowed) => classExams.filter((_, index) => allowed[index]));
-    const metrics = await this.loadExamListMetrics(visible);
-    return visible.map((exam) => ({
-      ...this.formatExamResponse(exam, { includeCorrectAnswers: true }),
-      ...metrics.get(exam.id)!,
-    }));
+    return this.withReadScopes(visible, jwtPayload);
   }
 
   async findOne(
@@ -1314,22 +1374,28 @@ export class ExamService {
   ) {
     const exam = await this.findOneEntity(id);
 
+    let viewOnly = false;
     if (
       jwtPayload.role !== RolesEnum.ADMIN &&
       jwtPayload.role !== RolesEnum.SUPER_ADMIN
     ) {
-      await this.organizationAccessService.assertCanMonitorExam(
-        exam,
-        jwtPayload.id,
-        orgContext,
-      );
+      try {
+        await this.organizationAccessService.assertCanMonitorExam(exam, jwtPayload.id, orgContext);
+      } catch (error) {
+        // Otherwise only the class teacher of a section it reaches, read-only.
+        if (!(error instanceof ForbiddenException) || (orgContext?.organizationId && orgContext.organizationId !== exam.organization_id)) throw error;
+        viewOnly = (await this.readAccess.classTeacherScope(exam, jwtPayload)).view_only;
+      }
     }
 
-    return this.formatAuthorizedExamResponse(exam, {
-      audience: 'teacher',
-      includeCorrectAnswers: true,
-      includeQuestions: true,
-    });
+    return {
+      ...(await this.formatAuthorizedExamResponse(exam, {
+        audience: 'teacher',
+        includeCorrectAnswers: true,
+        includeQuestions: true,
+      })),
+      view_only: viewOnly,
+    };
   }
 
   /**
@@ -2843,6 +2909,7 @@ export class ExamService {
       .leftJoinAndSelect('exam.questionSections', 'questionSections')
       .leftJoinAndSelect('questionSections.questions', 'sectionQuestions')
       .leftJoinAndSelect('exam.questions', 'questions')
+      .leftJoinAndSelect('exam.excluded_students', 'excluded_students')
       .andWhere('exam.exam_end_time < :now', { now });
 
     if (orgContext?.organizationId) {
@@ -2850,9 +2917,15 @@ export class ExamService {
         orgContext.organizationId,
         jwtPayload.id,
       );
-      // Only creator can grade — list only own exams even for OWNER/ADMIN
+      // Only creator can grade — list only own exams even for OWNER/ADMIN; a class teacher also
+      // sees, read-only, the tests that reach their sections (17 Dec 2026).
       qb.andWhere('exam.organization_id = :orgId', { orgId: orgContext.organizationId });
-      qb.andWhere('exam.created_by = :teacherId', { teacherId: jwtPayload.id });
+      const classTeacherExamIds = await this.classTeacherExamIds(orgContext.organizationId, jwtPayload);
+      if (classTeacherExamIds.length) {
+        qb.andWhere('(exam.created_by = :teacherId OR exam.id IN (:...classTeacherExamIds))', { teacherId: jwtPayload.id, classTeacherExamIds });
+      } else {
+        qb.andWhere('exam.created_by = :teacherId', { teacherId: jwtPayload.id });
+      }
     } else {
       qb.andWhere('exam.created_by = :teacherId', { teacherId: jwtPayload.id });
       qb.andWhere('exam.organization_id = :soloOrgId', { soloOrgId: TenantContext.requireOrganizationId() });
@@ -2869,13 +2942,19 @@ export class ExamService {
     qb.orderBy('exam.exam_end_time', 'DESC');
 
     const exams = await qb.getMany();
+    const scopes = await this.readScopes(exams, jwtPayload);
     const metrics = await this.loadExamListMetrics(exams);
-    const gradingStats = await this.loadExamGradingStats(exams);
+    const gradingStats = await this.loadExamGradingStats(exams, scopes);
+    const sectionMetrics = new Map<string, ExamListMetrics>();
+    for (const exam of exams) {
+      const students = scopes.get(exam.id)?.students;
+      if (students) sectionMetrics.set(exam.id, await this.sectionMetrics(exam, students));
+    }
 
     let items = exams.map((exam) => {
       const hasManualQuestions = examHasManualQuestions(exam);
       const stat = gradingStats.get(exam.id)!;
-      const examMetrics = metrics.get(exam.id)!;
+      const examMetrics = sectionMetrics.get(exam.id) ?? metrics.get(exam.id)!;
 
       return {
         id: exam.id,
@@ -2896,6 +2975,7 @@ export class ExamService {
         is_result_published: Boolean(exam.result_published_at),
         result_published_at: exam.result_published_at ?? null,
         grading_status: computeGradingStatus(exam, hasManualQuestions, stat.submitted_submissions),
+        view_only: scopes.get(exam.id)?.view_only ?? false,
       };
     });
 
@@ -2922,17 +3002,17 @@ export class ExamService {
     jwtPayload: JwtPayloadInterface,
     query: GradingSummaryQueryDto,
   ): Promise<Record<string, unknown>> {
-    await this.assertTeacherCanMonitorExam(examId, jwtPayload);
-
     const exam = await this.findOneEntity(examId);
+    // The teacher who made it and managers see every student; a class teacher their section's.
+    const scope = await this.readAccess.scope(exam, jwtPayload);
     const hasManualQuestions = examHasManualQuestions(exam);
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(50, Math.max(1, query.limit ?? 10));
 
     const metrics = await this.loadExamListMetrics([exam]);
-    const gradingStats = await this.loadExamGradingStats([exam]);
+    const gradingStats = await this.loadExamGradingStats([exam], new Map([[exam.id, scope]]));
     const stat = gradingStats.get(exam.id)!;
-    const examMetrics = metrics.get(exam.id)!;
+    const examMetrics = scope.students ? await this.sectionMetrics(exam, scope.students) : metrics.get(exam.id)!;
 
     const totalStudents =
       examMetrics.participant_count > 0
@@ -2947,6 +3027,10 @@ export class ExamService {
         statuses: TEACHER_VISIBLE_SUBMISSION_STATUSES,
       })
       .orderBy('submission.submitted_at', 'DESC');
+    if (scope.students) {
+      if (scope.students.size === 0) submissionsQb.andWhere('1 = 0');
+      else submissionsQb.andWhere('submission.student_id IN (:...scopeStudents)', { scopeStudents: [...scope.students] });
+    }
 
     if (query.search?.trim()) {
       const term = `%${query.search.trim()}%`;
@@ -2980,6 +3064,7 @@ export class ExamService {
         result_published_at: exam.result_published_at ?? null,
         passing_score: exam.passing_score,
         exam_end_time: exam.exam_end_time,
+        view_only: scope.view_only,
       },
       stats: {
         total_students: totalStudents,
@@ -3075,7 +3160,7 @@ export class ExamService {
     };
   }
 
-  private async loadExamGradingStats(exams: ExamEntity[]): Promise<
+  private async loadExamGradingStats(exams: ExamEntity[], scopes?: Map<string, ExamReadScope>): Promise<
     Map<
       string,
       {
@@ -3108,11 +3193,13 @@ export class ExamService {
         exam_id: In(examIds),
         status: In(FINALIZED_SUBMISSION_STATUSES),
       },
-      select: ['id', 'exam_id', 'is_graded', 'total_score', 'max_score'],
+      select: ['id', 'exam_id', 'student_id', 'is_graded', 'total_score', 'max_score'],
     });
 
     const submissionsByExam = new Map<string, StudentExamSubmissionEntity[]>();
     for (const submission of submissions) {
+      const students = scopes?.get(submission.exam_id)?.students;
+      if (students && !students.has(submission.student_id)) continue;
       const existing = submissionsByExam.get(submission.exam_id) ?? [];
       existing.push(submission);
       submissionsByExam.set(submission.exam_id, existing);
@@ -3150,8 +3237,6 @@ export class ExamService {
     examId: string,
     jwtPayload: JwtPayloadInterface,
   ): Promise<Record<string, unknown>> {
-    await this.assertTeacherCanMonitorExam(examId, jwtPayload);
-
     const exam = await this.examRepo.findOne({
       where: { id: examId },
       relations: ['class', 'excluded_students'],
@@ -3159,6 +3244,7 @@ export class ExamService {
     if (!exam) {
       throw new NotFoundException('Exam not found');
     }
+    const scope = await this.readAccess.scope(exam, jwtPayload);
 
     const excludedIds = new Set((exam.excluded_students || []).map((student) => student.id));
     const roster = await examClassAudience(this.enrolmentRepo, exam);
@@ -3168,7 +3254,7 @@ export class ExamService {
         if (!student) {
           return false;
         }
-        return !excludedIds.has(student.id);
+        return !excludedIds.has(student.id) && (!scope.students || scope.students.has(student.id));
       });
 
     const submissions = await this.submissionRepo.find({
@@ -3238,6 +3324,7 @@ export class ExamService {
         test_name: exam.test_name,
         class_id: exam.class?.id ?? null,
         class_name: exam.class?.class_name ?? null,
+        view_only: scope.view_only,
       },
       counts,
       students,

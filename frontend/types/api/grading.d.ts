@@ -54,6 +54,8 @@ interface GradingListItem {
   is_result_published: boolean;
   result_published_at: string | null;
   grading_status: GradingStatus;
+  /** Read-only for a class teacher: another teacher's test, their section's students only. */
+  view_only?: boolean;
 }
 
 interface GradingExamSummary {
@@ -68,6 +70,8 @@ interface GradingExamSummary {
   result_published_at: string | null;
   passing_score: number | null;
   exam_end_time: string;
+  /** Read-only for a class teacher: another teacher's test, their section's students only. */
+  view_only?: boolean;
 }
 
 interface GradingExamStats {

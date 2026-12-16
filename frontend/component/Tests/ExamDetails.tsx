@@ -5,7 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AxiosError } from "axios";
 import { useTranslations } from "next-intl";
-import { Badge, Breadcrumb, Button, buttonClasses, Card, ConfirmDialog, EmptyState, PageHeader, Skeleton, StatusPill } from "@/design/ui";
+import {
+  Badge,
+  Breadcrumb,
+  Button,
+  buttonClasses,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  StatusPill,
+} from "@/design/ui";
 import useFormat from "@/i18n/useFormat";
 import axiosReq from "@/lib/axios";
 import { useToast } from "@/component/Toast/ToastContext";
@@ -27,7 +38,10 @@ const countQuestions = (subjects: StudentExamSubject[]) =>
   );
 
 const questionsIn = (subject: StudentExamSubject) =>
-  subject.questions.reduce((count, question) => count + ("childQuestions" in question ? question.childQuestions.length : 1), 0);
+  subject.questions.reduce(
+    (count, question) => count + ("childQuestions" in question ? question.childQuestions.length : 1),
+    0,
+  );
 
 /** A teacher's test: status, schedule, marks, subjects; edit, enable/disable and grade. */
 const ExamDetails = ({ examId }: { examId: string }) => {
@@ -67,7 +81,9 @@ const ExamDetails = ({ examId }: { examId: string }) => {
     if (!sessionId) return;
     void axiosReq
       .get<ApiResponse<AcademicSession[]>>(`${process.env.NEXT_PUBLIC_BASE_URL}/sessions`)
-      .then((res) => setSessionClosed((res.data?.payload ?? []).some((s) => s.id === sessionId && s.status === "CLOSED")))
+      .then((res) =>
+        setSessionClosed((res.data?.payload ?? []).some((s) => s.id === sessionId && s.status === "CLOSED")),
+      )
       .catch(() => undefined);
   }, [sessionId]);
 
@@ -75,16 +91,21 @@ const ExamDetails = ({ examId }: { examId: string }) => {
   const startAt = exam?.publishState?.scheduleAt ?? null;
   const endAt = exam?.publishState?.endingAt ?? null;
 
+  // A class teacher reads another teacher's test of their section (and its results), nothing more.
+  const viewOnly = exam?.view_only === true;
   const canModify = useMemo(() => {
-    if (!startAt || sessionClosed) {
+    if (!startAt || sessionClosed || viewOnly) {
       return false;
     }
     return Date.now() < new Date(startAt).getTime();
-  }, [sessionClosed, startAt]);
+  }, [sessionClosed, startAt, viewOnly]);
 
   const canGradeTest = !sessionClosed && Boolean(exam?.created_by) && exam?.created_by === getStoredUser()?.id;
   // The live monitor (P8-03) and integrity report (P8-04): the teacher who made the test, or the school's owners and admins.
-  const canMonitor = (Boolean(exam?.created_by) && exam?.created_by === getStoredUser()?.id) || memberRole === "OWNER" || memberRole === "ADMIN";
+  const canMonitor =
+    (Boolean(exam?.created_by) && exam?.created_by === getStoredUser()?.id) ||
+    memberRole === "OWNER" ||
+    memberRole === "ADMIN";
 
   const handleToggleStatus = useCallback(async () => {
     if (!exam) {
@@ -140,19 +161,41 @@ const ExamDetails = ({ examId }: { examId: string }) => {
   const subjects = exam.subjects ?? [];
   const passing = exam.formState?.passingScore;
   const facts = [
-    { key: "subjects", label: t("details.subjects"), value: subjects.map((subject) => subject.name).filter(Boolean).join(", ") || "—" },
-    { key: "audience", label: t("details.audience"), value: exam.publishState?.testAudience ? t(`audience.${exam.publishState.testAudience}`) : "—" },
+    {
+      key: "subjects",
+      label: t("details.subjects"),
+      value:
+        subjects
+          .map((subject) => subject.name)
+          .filter(Boolean)
+          .join(", ") || "—",
+    },
+    {
+      key: "audience",
+      label: t("details.audience"),
+      value: exam.publishState?.testAudience ? t(`audience.${exam.publishState.testAudience}`) : "—",
+    },
     { key: "class", label: t("details.class"), value: exam.class_name ?? "—" },
-    { key: "duration", label: t("details.duration"), value: t("details.minutes", { minutes: exam.formState?.duration ?? 0 }) },
+    {
+      key: "duration",
+      label: t("details.duration"),
+      value: t("details.minutes", { minutes: exam.formState?.duration ?? 0 }),
+    },
     { key: "starts", label: t("details.starts"), value: startAt ? format.dateTime(startAt) : "—" },
     { key: "ends", label: t("details.ends"), value: endAt ? format.dateTime(endAt) : "—" },
     { key: "questions", label: t("details.questions"), value: format.number(countQuestions(subjects)) },
     { key: "marks", label: t("details.totalMarks"), value: format.number(sumExamMarks(subjects)) },
-    { key: "passing", label: t("details.passingScore"), value: passing !== "" && passing != null ? format.number(Number(passing)) : "—" },
+    {
+      key: "passing",
+      label: t("details.passingScore"),
+      value: passing !== "" && passing != null ? format.number(Number(passing)) : "—",
+    },
     {
       key: "negative",
       label: t("details.negativeMarking"),
-      value: exam.formState?.allowNegativeMarking ? `${format.number(Number(exam.formState?.negativeMarking ?? 0))}%` : t("details.off"),
+      value: exam.formState?.allowNegativeMarking
+        ? `${format.number(Number(exam.formState?.negativeMarking ?? 0))}%`
+        : t("details.off"),
     },
   ];
 
@@ -163,14 +206,19 @@ const ExamDetails = ({ examId }: { examId: string }) => {
         title={exam.test_name}
         description={
           <span className="mt-1 flex flex-wrap gap-1.5">
-            <StatusPill tone={exam.status === "ongoing" ? "success" : exam.status === "pending" ? "info" : "neutral"}>{t(`status.${exam.status}`)}</StatusPill>
+            <StatusPill tone={exam.status === "ongoing" ? "success" : exam.status === "pending" ? "info" : "neutral"}>
+              {t(`status.${exam.status}`)}
+            </StatusPill>
             <Badge tone={isDisabled ? "danger" : "neutral"}>{isDisabled ? t("disabled") : t("enabled")}</Badge>
           </span>
         }
         actions={
           <>
             {canMonitor && exam.status !== "completed" ? (
-              <Link href={`/tests/${exam.id}/monitor`} className={buttonClasses({ variant: exam.status === "ongoing" ? "primary" : "secondary" })}>
+              <Link
+                href={`/tests/${exam.id}/monitor`}
+                className={buttonClasses({ variant: exam.status === "ongoing" ? "primary" : "secondary" })}
+              >
                 {t("details.monitor")}
               </Link>
             ) : null}
@@ -187,6 +235,10 @@ const ExamDetails = ({ examId }: { examId: string }) => {
             {canGradeTest ? (
               <Link href={`/grading/details/${exam.id}`} className={buttonClasses({ variant: "secondary" })}>
                 {t("card.grade")}
+              </Link>
+            ) : viewOnly && exam.status === "completed" ? (
+              <Link href={`/grading/details/${exam.id}`} className={buttonClasses({ variant: "secondary" })}>
+                {t("card.results")}
               </Link>
             ) : null}
             {canModify ? (
@@ -206,7 +258,9 @@ const ExamDetails = ({ examId }: { examId: string }) => {
           </>
         }
       />
-      {sessionClosed ? (
+      {viewOnly ? (
+        <p className="-mt-3 text-body-sm text-ink-muted">{t("details.viewOnly")}</p>
+      ) : sessionClosed ? (
         <p className="-mt-3 text-body-sm text-ink-muted">{t("details.sessionClosed")}</p>
       ) : !canModify ? (
         <p className="-mt-3 text-body-sm text-ink-muted">{t("details.locked")}</p>
@@ -228,13 +282,20 @@ const ExamDetails = ({ examId }: { examId: string }) => {
           {subjects.map((subject) => (
             <li key={subject.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
               <span className="text-body font-medium text-ink">{subject.name}</span>
-              <span className="text-body-sm text-ink-muted">{t("details.questionCount", { count: questionsIn(subject) })}</span>
+              <span className="text-body-sm text-ink-muted">
+                {t("details.questionCount", { count: questionsIn(subject) })}
+              </span>
             </li>
           ))}
         </ul>
       </Card>
 
-      <PrintPaperDrawer open={printing} onClose={() => setPrinting(false)} exam={{ ...exam, subjects }} organizationName={activeOrganization?.name ?? null} />
+      <PrintPaperDrawer
+        open={printing}
+        onClose={() => setPrinting(false)}
+        exam={{ ...exam, subjects }}
+        organizationName={activeOrganization?.name ?? null}
+      />
 
       <ConfirmDialog
         open={confirmDisable}

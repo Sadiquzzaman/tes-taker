@@ -9,6 +9,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ExamReadAccessService } from './exam-read-access.service';
 import {
   DataSource,
   Repository,
@@ -167,6 +168,7 @@ export class StudentExamService {
     private readonly audit: AuditService,
     private readonly gradingScales: GradingScaleService,
     private readonly proctoringEvents: ProctoringEventsService,
+    private readonly readAccess: ExamReadAccessService,
   ) {}
 
   private static readonly UUID_V4_RE =
@@ -1851,16 +1853,25 @@ export class StudentExamService {
     submissionId: string,
     jwtPayload: JwtPayloadInterface,
   ): Promise<Record<string, unknown>> {
-    const exam = await this.assertTeacherOwnsExam(examId, jwtPayload);
+    // The teacher who made it grades; the class teacher of the student's section only reads it.
+    const exam = await this.loadExamForGrading(examId);
+    const scope = await this.readAccess.scope(exam, jwtPayload);
     const submission = await this.loadGradableSubmission(examId, submissionId);
+    if (scope.students && !scope.students.has(submission.student_id)) {
+      throw new ForbiddenException('You do not have permission to view this submission');
+    }
     const answers = await this.answerRepo.find({
       where: { submission_id: submission.id },
     });
     const answerByQuestionId = new Map(answers.map((answer) => [answer.question_id, answer]));
     const scores = resolveSubmissionScores(exam, answers);
-    persistSubmissionScores(submission, scores);
-    submission.updated_at = new Date();
-    await this.submissionRepo.save(submission);
+    // Only the teacher who made it grades (owners and admins read, as in the results summary).
+    const viewOnly = scope.view_only || (jwtPayload.role === RolesEnum.TEACHER && exam.created_by !== jwtPayload.id);
+    if (!viewOnly) {
+      persistSubmissionScores(submission, scores);
+      submission.updated_at = new Date();
+      await this.submissionRepo.save(submission);
+    }
     const grade = await this.gradingScales.gradeFor(exam.organization_id ?? null, scores.percentage);
 
     const questions = buildSubmissionQuestions(exam, answerByQuestionId);
@@ -1889,6 +1900,7 @@ export class StudentExamService {
         grading_status: submission.is_graded
           ? SubmissionGradingStatusEnum.GRADED
           : SubmissionGradingStatusEnum.PENDING,
+        view_only: viewOnly,
       },
       questions,
       totals: {
@@ -2043,6 +2055,19 @@ export class StudentExamService {
     examId: string,
     jwtPayload: JwtPayloadInterface,
   ): Promise<ExamEntity> {
+    const exam = await this.loadExamForGrading(examId);
+
+    if (
+      jwtPayload.role === RolesEnum.TEACHER &&
+      exam.created_by !== jwtPayload.id
+    ) {
+      throw new ForbiddenException('You do not have permission to grade this exam');
+    }
+
+    return exam;
+  }
+
+  private async loadExamForGrading(examId: string): Promise<ExamEntity> {
     const exam = await this.examRepo.findOne({
       where: { id: examId },
       relations: [
@@ -2057,13 +2082,6 @@ export class StudentExamService {
 
     if (!exam) {
       throw new NotFoundException('Exam not found');
-    }
-
-    if (
-      jwtPayload.role === RolesEnum.TEACHER &&
-      exam.created_by !== jwtPayload.id
-    ) {
-      throw new ForbiddenException('You do not have permission to grade this exam');
     }
 
     return exam;

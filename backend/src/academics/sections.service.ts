@@ -33,6 +33,14 @@ interface Actor {
 
 type PersonView = { id: string; full_name: string };
 
+/** A section whose class teacher is the caller (`classTeacherSections`). */
+export interface ClassTeacherSection {
+  id: string;
+  class_id: string;
+  session_id: string;
+  offering_ids: string[];
+}
+
 export interface SectionView {
   id: string;
   class_id: string;
@@ -629,6 +637,38 @@ export class SectionsService {
       [organizationId, teacherId, AcademicSessionStatusEnum.ACTIVE],
     );
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * The sections a teacher is class teacher of, in sessions that are not closed, with their class,
+   * session and subject classes: which online tests they may read (class-teacher visibility).
+   * Empty when the organisation does not use class teachers.
+   */
+  async classTeacherSections(organizationId: string, teacherId: string): Promise<ClassTeacherSection[]> {
+    const settings = await this.settings.get(organizationId);
+    if (!settings.class_teacher_enabled) return [];
+    const rows: ClassTeacherSection[] = await this.offeringTeacherRepo.manager.query(
+      `SELECT sec.id, sec.class_id, sec.session_id,
+              COALESCE(array_agg(o.id) FILTER (WHERE o.id IS NOT NULL), '{}') AS offering_ids
+         FROM sections sec
+         JOIN academic_sessions s ON s.id = sec.session_id AND s.status = $3
+         LEFT JOIN course_offerings o ON o.section_id = sec.id
+        WHERE sec.organization_id = $1 AND sec.class_teacher_id = $2
+        GROUP BY sec.id`,
+      [organizationId, teacherId, AcademicSessionStatusEnum.ACTIVE],
+    );
+    return rows;
+  }
+
+  /** Students in these sections, now or promoted out of them (as for a test's audience). */
+  async studentIdsOfSections(organizationId: string, sectionIds: string[]): Promise<Set<string>> {
+    if (sectionIds.length === 0) return new Set();
+    const rows: { student_id: string }[] = await this.offeringTeacherRepo.manager.query(
+      `SELECT DISTINCT e.student_id FROM enrolments e
+        WHERE e.organization_id = $1 AND e.section_id = ANY($2) AND e.student_id IS NOT NULL AND e.status = ANY($3)`,
+      [organizationId, sectionIds, [EnrolmentStatusEnum.ACTIVE, EnrolmentStatusEnum.PROMOTED]],
+    );
+    return new Set(rows.map((row) => row.student_id));
   }
 
   /**

@@ -87,6 +87,7 @@ describe('student cap at exam start', () => {
       { record: jest.fn() } as never, // audit
       {} as never, // gradingScales
       { record: jest.fn() } as never, // proctoringEvents
+      {} as never, // readAccess
     );
   });
 

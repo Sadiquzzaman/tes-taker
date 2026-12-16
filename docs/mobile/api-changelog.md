@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date it reached beta, the PR, what changed, and what the app should do. Only additions; nothing here removes or renames a field (see [api.md](api.md) §10).
 
+## 2026-12-17 — online tests for the class teacher
+
+The class teacher of a section now sees, read-only, the online tests that reach it (made by any teacher), with results for that section's students only. A subject teacher still sees only the tests they made.
+
+- **`view_only`** (boolean) on `GET /exams` and `GET /exams/class/:id` items, `GET /exams/:id`, `GET /exams/grading/list` items, `exam` of `GET /exams/grading/:id` and of its `/roster`, and `submission` of `GET /exams/grading/:id/submissions/:submissionId`. When true, hide edit, enable/disable, share, live monitor, grading and publishing (the API answers 403), and open answers read-only.
+- Counts on these items and summaries cover only the caller's section when `view_only` is true. Another section's submission answers 403.
+
 ## 2026-12-17 — who sees which subject
 
 A subject teacher now sees only the subjects they teach in a section; the section's class teacher sees every subject of it, read-only; owners, admins and assistants see everything.
@@ -11,6 +18,7 @@ A subject teacher now sees only the subjects they teach in a section; the sectio
 - **Homework:** a class teacher now sees the section's other subjects' homework and hand-ins with `can_edit: false`; changing, marking, reminding or publishing scores answers 403 `HOMEWORK_READ_ONLY`. A plagiarism match has `can_review`; when false, show the decision without the review form.
 - **Paper exams and behaviour:** a class teacher can open the section's other subjects with `can_edit: false` (403 `OFFLINE_EXAM_NOT_ALLOWED` / `RESULTS_NOT_ALLOWED` on change). `GET /offline-exams/subject-classes?scope=visible` lists those subjects too, each with `can_edit`; without `scope` it is unchanged (subjects the caller may add exams to).
 - **Resources:** a class teacher sees the section's other subjects' resources (`can_edit` unchanged: creator or manager).
+- **Online tests:** see the entry above.
 
 ## 2026-12-15 — your feature requests (issue #373)
 

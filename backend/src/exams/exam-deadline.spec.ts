@@ -129,6 +129,7 @@ describe('exam deadline and attempt status on writes (P0-06)', () => {
       { record: jest.fn() } as never, // audit
       {} as never, // gradingScales
       { record: jest.fn() } as never, // proctoringEvents
+      {} as never, // readAccess
     );
 
     // Scoring is covered elsewhere; these tests only care about who may write when.

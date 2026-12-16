@@ -1,20 +1,23 @@
 import { RolesEnum } from 'src/common/enums/roles.enum';
 import { JwtPayloadInterface } from 'src/auth/interfaces/jwt-payload.interface';
 import { ExamService } from './exam.service';
+import { ExamReadAccessService } from './exam-read-access.service';
 
 const CLASS_ID = '11111111-1111-4111-8111-111111111111';
 const OWN_EXAM = { id: 'exam-own', created_by: 'teacher-a', organization_id: null };
 const OTHER_EXAM = { id: 'exam-other', created_by: 'teacher-b', organization_id: null };
 
-// Only examRepo (0) and organizationAccessService (10) are used by findByClass.
+// Only examRepo (0), organizationAccessService (10) and readAccess (18, with no class-teacher
+// sections) are used by findByClass.
 function build(canMonitor: (exam: { id: string }) => boolean) {
   const examRepo = { find: jest.fn().mockResolvedValue([OWN_EXAM, OTHER_EXAM]) };
   const organizationAccessService = {
     canMonitorExam: jest.fn(async (exam: { id: string }) => canMonitor(exam)),
   };
-  const deps: unknown[] = new Array(14).fill({});
+  const deps: unknown[] = new Array(19).fill({});
   deps[0] = examRepo;
   deps[10] = organizationAccessService;
+  deps[18] = new ExamReadAccessService({ classTeacherSections: async () => [], studentIdsOfSections: async () => new Set() } as never);
   const service = new (ExamService as unknown as new (...args: unknown[]) => ExamService)(...deps);
   const internals = service as unknown as Record<string, jest.Mock>;
   jest.spyOn(internals, 'loadExamListMetrics').mockResolvedValue(new Map());
