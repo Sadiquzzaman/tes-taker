@@ -18,7 +18,10 @@ const GradeDetailsHeader = ({ refetchGradeDetails }: { refetchGradeDetails: () =
   const { download, loading: isDownloading } = useDownloadExamResults();
   const [confirmPublish, setConfirmPublish] = useState(false);
   const isPublished = exam?.grading_status === "PUBLISHED";
-  const allGraded = Boolean(stats && stats.submissions > 0 && stats.submissions === stats.graded && stats.pending === 0);
+  const viewOnly = exam?.view_only === true;
+  const allGraded = Boolean(
+    stats && stats.submissions > 0 && stats.submissions === stats.graded && stats.pending === 0,
+  );
   const canPublish = Boolean(exam?.id) && !isPublished && !isPublishing && allGraded;
 
   const publish = async () => {
@@ -33,13 +36,21 @@ const GradeDetailsHeader = ({ refetchGradeDetails }: { refetchGradeDetails: () =
   return (
     <>
       <PageHeader
-        breadcrumb={<Breadcrumb items={[{ label: t("title"), href: "/grading" }, { label: exam?.test_name || t("details.title") }]} />}
+        breadcrumb={
+          <Breadcrumb
+            items={[{ label: t("title"), href: "/grading" }, { label: exam?.test_name || t("details.title") }]}
+          />
+        }
         title={exam?.test_name || t("details.title")}
         description={
           exam?.grading_status ? (
             <span className="mt-1 flex flex-wrap items-center gap-2">
               <StatusPill tone={TONE[exam.grading_status]}>{t(`status.${exam.grading_status}`)}</StatusPill>
-              {!isPublished && !allGraded ? <span className="text-caption text-ink-muted">{t("details.publishHint")}</span> : null}
+              {viewOnly ? (
+                <span className="text-caption text-ink-muted">{t("details.viewOnly")}</span>
+              ) : !isPublished && !allGraded ? (
+                <span className="text-caption text-ink-muted">{t("details.publishHint")}</span>
+              ) : null}
             </span>
           ) : undefined
         }
@@ -52,9 +63,11 @@ const GradeDetailsHeader = ({ refetchGradeDetails }: { refetchGradeDetails: () =
               disabled={isDownloading || !stats || stats.submissions <= 0}
               onClick={() => exam?.id && void download(exam.id, exam.test_name || "exam-results")}
             />
-            <Button disabled={!canPublish} loading={isPublishing} onClick={() => setConfirmPublish(true)}>
-              {isPublishing ? t("details.publishing") : isPublished ? t("details.published") : t("details.publish")}
-            </Button>
+            {viewOnly ? null : (
+              <Button disabled={!canPublish} loading={isPublishing} onClick={() => setConfirmPublish(true)}>
+                {isPublishing ? t("details.publishing") : isPublished ? t("details.published") : t("details.publish")}
+              </Button>
+            )}
           </>
         }
       />

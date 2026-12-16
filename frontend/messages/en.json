@@ -947,7 +947,8 @@
       "sessionClosed": "This test belongs to a closed session, so it cannot be changed or graded. The owner can reopen the session.",
       "monitor": "Live monitor",
       "print": "Print paper",
-      "integrity": "Integrity report"
+      "integrity": "Integrity report",
+      "viewOnly": "View only: you are the class teacher. You see your [[section]]'s students; only the teacher who made this test can change it, mark it or publish results."
     },
     "audience": {
       "anyone": "Anyone with the link",
@@ -1002,7 +1003,8 @@
       "cancel": "Cancel",
       "noQuestions": "This test has no questions yet.",
       "failed": "Couldn't make the PDF. Try again."
-    }
+    },
+    "viewOnly": "View only"
   },
   "createTest": {
     "title": "Create test",
@@ -1374,7 +1376,8 @@
       "submissions": "Submissions",
       "pending": "Waiting",
       "graded": "Graded",
-      "loadFailed": "The test did not load."
+      "loadFailed": "The test did not load.",
+      "viewOnly": "View only: your [[section]]'s students. Only the teacher who made this test marks it and publishes results."
     },
     "submissions": {
       "title": "Submissions",
@@ -1455,7 +1458,8 @@
       "correctOption": "correct answer",
       "matched": "correct match",
       "notMatched": "wrong match"
-    }
+    },
+    "viewOnly": "View only"
   },
   "account": {
     "title": "Account",

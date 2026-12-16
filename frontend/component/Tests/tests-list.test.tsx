@@ -53,6 +53,14 @@ describe("test card", () => {
     expect(screen.getByRole("link", { name: "View results" }).getAttribute("href")).toBe("/tests/e1/results");
   });
 
+  it("marks another teacher's test view only for a class teacher, without sharing, and links its results", () => {
+    const theirs = { ...studentTest("completed"), formState: {}, publishState: {}, subjects: [{ id: "s1", name: "Math" }], created_by: "teacher-2", view_only: true } as unknown as TestListItem;
+    renderApp(<TestCard testData={theirs} role="TEACHER" from="testList" />);
+    expect(screen.getByText("View only")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/grading/details/e1");
+  });
+
   it("shows submission progress, in Bangla too", () => {
     renderApp(<TestCard testData={studentTest("ongoing")} role="STUDENT" />, { locale: "bn" });
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
@@ -130,6 +138,22 @@ describe("test details", () => {
     renderApp(<ExamDetails examId="e1" />);
     expect(await screen.findByText("The test has started or ended, so it can no longer be edited or disabled.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+  });
+
+  it("shows a class teacher another teacher's test read-only, with its results once it ends", async () => {
+    const theirs = { ...exam, created_by: "teacher-2", view_only: true };
+    get.mockResolvedValue({ data: { payload: theirs } });
+    renderApp(<ExamDetails examId="e1" />);
+    expect(await screen.findByText(/View only: you are the class teacher/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "View results" })).toBeNull();
+    cleanup();
+
+    get.mockResolvedValue({ data: { payload: { ...theirs, status: "completed", publishState: { ...exam.publishState, scheduleAt: "2020-01-01T00:00:00Z" } } } });
+    renderApp(<ExamDetails examId="e1" />);
+    expect((await screen.findByRole("link", { name: "View results" })).getAttribute("href")).toBe("/grading/details/e1");
+    expect(screen.queryByRole("link", { name: "Grade" })).toBeNull();
   });
 
   it("keeps a test of a closed session read-only, and says why", async () => {
